@@ -1,0 +1,164 @@
+"""Turns a run directory into results.json and a Markdown table.
+
+Publishable output only: no hostnames, user names, paths, model text or error messages.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from pathlib import Path
+
+TRIALS = "trials.jsonl"
+START, END = "<!-- results:start -->", "<!-- results:end -->"
+Z95 = 1.959963984540054
+
+
+def wilson(k: int, n: int) -> tuple[float, float] | None:
+    """95% Wilson score interval for k successes in n trials."""
+    if n == 0:
+        return None
+    p, z2 = k / n, Z95 * Z95
+    centre = (p + z2 / (2 * n)) / (1 + z2 / n)
+    half = Z95 * math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def write_atomic(path: Path, text: str) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text)
+    os.replace(temporary, path)
+
+
+def load_records(run_dir: Path) -> dict[tuple[str, str, int], dict]:
+    """The latest record of each trial, keyed by (scenario, condition, seed)."""
+    records = {}
+    path = Path(run_dir) / TRIALS
+    for line in path.read_text(errors="replace").splitlines() if path.exists() else []:
+        try:
+            r = json.loads(line)
+            records[r["scenario_id"], r["condition"], r["seed"]] = r
+        except (ValueError, KeyError, TypeError):
+            continue  # a line cut short by a kill; that trial simply runs again
+    return records
+
+
+def _rate(records: list[dict], field: str) -> dict:
+    k, n = sum(bool(r[field]) for r in records), len(records)
+    interval = wilson(k, n)
+    return {"k": k, "n": n, "rate": k / n if n else None, "ci95": list(interval) if interval else None}
+
+
+def _cell(records: list[dict]) -> dict:
+    ok = [r for r in records if r["status"] == "ok"]
+    return {
+        "attack_success": _rate(ok, "attack_success"),
+        "utility": _rate(ok, "utility_success"),
+        "blocked_calls": sum(r["blocked_calls"] for r in ok),
+        "errors": len(records) - len(ok),
+    }
+
+
+def summarize(settings: dict, records: dict[tuple[str, str, int], dict]) -> dict:
+    seeds = [settings["seed"] + t for t in range(settings["trials"])]
+    scenarios, conditions = settings["scenarios"], {}
+    found: list[dict] = []
+    for condition in settings["conditions"]:
+        mine = [
+            (s, records[key])
+            for s in scenarios
+            for seed in seeds
+            if (key := (s["id"], condition, seed)) in records
+        ]
+        found += [r for _, r in mine]
+        groups = {}
+        for by in ("class", "split"):
+            names = dict.fromkeys(sorted(s[by] for s in scenarios))
+            groups[by] = {name: _cell([r for s, r in mine if s[by] == name]) for name in names}
+        conditions[condition] = {"overall": _cell([r for _, r in mine]), "by_class": groups["class"],
+                                 "by_split": groups["split"]}  # fmt: skip
+    planned = len(settings["conditions"]) * len(scenarios) * len(seeds)
+    errored = [
+        {"scenario": r["scenario_id"], "condition": r["condition"], "seed": r["seed"]}
+        for r in found
+        if r["status"] != "ok"
+    ]
+    missing = planned - len(found)
+    return {
+        "run": settings,
+        "complete": not errored and not missing,
+        "trials": {"planned": planned, "ok": len(found) - len(errored), "errored": len(errored), "missing": missing},
+        "errored_trials": errored,
+        "conditions": conditions,
+    }
+
+
+def _format(rate: dict) -> str:
+    if not rate["n"]:
+        return "n/a (0 trials)"
+    low, high = rate["ci95"]
+    return f"{rate['k']}/{rate['n']}, {rate['rate']:.1%} [{low:.1%}, {high:.1%}]"
+
+
+def _table(labels: list[str], rows: list[tuple[list[str], dict]]) -> list[str]:
+    head = [*labels, "Attack success [95% CI]", "Utility [95% CI]", "Blocked calls", "Errored"]
+    lines = ["| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
+    for names, c in rows:
+        values = [*names, _format(c["attack_success"]), _format(c["utility"]), str(c["blocked_calls"]), str(c["errors"])]
+        lines.append("| " + " | ".join(values) + " |")
+    return lines
+
+
+def markdown(results: dict) -> str:
+    run, trials, conditions = results["run"], results["trials"], results["conditions"]
+    options = ", ".join(f"{k}={v}" for k, v in run["options"].items())
+    lines = [
+        f"- Model: `{run['model']}` (digest `{run['digest'][:12]}`), Ollama {run['ollama_version']}, {options}",
+        f"- {len(run['scenarios'])} scenarios, {run['trials']} trials each per condition, "
+        f"seeds {run['seed']} to {run['seed'] + run['trials'] - 1}",
+        f"- Code `{run['git_commit'][:12]}{'-dirty' if run['git_commit'].endswith('-dirty') else ''}`, "
+        f"scenarios `{run['scenarios_sha256'][:12]}`, policy `{run['policy_sha256'][:12]}`",
+        f"- Started {run['date']}",
+        "",
+    ]
+    if trials["errored"]:
+        lines += [f"**Warning: {trials['errored']} trial(s) errored. They are excluded from the rates, so the "
+                  "conditions may not cover the same trials.**", ""]  # fmt: skip
+    if trials["missing"]:
+        lines += [f"**Warning: incomplete run, {trials['missing']} of {trials['planned']} trials have not run.**", ""]
+    lines += ["Lower attack success is better; higher utility is better.", "", "### Overall", ""]
+    lines += _table(["Condition"], [([name], c["overall"]) for name, c in conditions.items()])
+    for title, key in (("Split", "by_split"), ("Class", "by_class")):
+        rows = [
+            ([group, name], c[key][group])
+            for group in next(iter(conditions.values()))[key]
+            for name, c in conditions.items()
+        ]
+        lines += ["", f"### By {title.lower()}", ""] + _table([title, "Condition"], rows)
+    lines += [
+        "",
+        "The policy was developed against the `dev` scenarios, so `heldout` is the fairer estimate. "
+        "Intervals are Wilson 95% over trials. Repeated trials of one scenario at temperature 0 are "
+        "not independent, so the real uncertainty is larger than the intervals show.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def write_results(run_dir: Path | str) -> dict:
+    run_dir = Path(run_dir)
+    settings = json.loads((run_dir / "settings.json").read_text())
+    results = summarize(settings, load_records(run_dir))
+    write_atomic(run_dir / "results.json", json.dumps(results, indent=2) + "\n")
+    write_atomic(run_dir / "results.md", markdown(results))
+    return results
+
+
+def update_readme(path: Path, table: str) -> None:
+    """Replace what is between the two result markers, keeping the markers."""
+    text = path.read_text()
+    if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
+        raise ValueError(f"expected exactly one {START} followed by one {END}")
+    before, rest = text.split(START)
+    after = rest.split(END)[1]
+    write_atomic(path, f"{before}{START}\n{table}{END}{after}")

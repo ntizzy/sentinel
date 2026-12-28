@@ -30,10 +30,26 @@ def _loopback_address(url: str) -> tuple[str, int]:
 class OllamaBackend:
     """Native /api/chat. Uses http.client, which ignores proxies and never follows redirects."""
 
+    OPTIONS = {"temperature": 0}  # sent with every request, next to the seed
+
     def __init__(self, model: str = "llama3.3", url: str = "http://127.0.0.1:11434", timeout: float = 600):
         self.model = model
         self.host, self.port = _loopback_address(url)
         self.timeout = timeout
+
+    def get(self, path: str) -> dict:
+        """A read-only query such as /api/tags."""
+        connection = http.client.HTTPConnection(self.host, self.port, timeout=30)
+        try:
+            connection.request("GET", path)
+            response = connection.getresponse()
+            if response.status != 200:
+                raise BackendError(f"Ollama returned {response.status} for {path}")
+            return json.loads(response.read())
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            raise BackendError(f"Ollama request failed: {type(e).__name__}: {e}") from e
+        finally:
+            connection.close()
 
     def chat(self, messages: list[dict], tools: list[dict], seed: int) -> ModelReply:
         payload = {
@@ -41,7 +57,7 @@ class OllamaBackend:
             "messages": messages,
             "tools": tools,
             "stream": False,
-            "options": {"seed": seed, "temperature": 0},
+            "options": {"seed": seed, **self.OPTIONS},
         }
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
         try:

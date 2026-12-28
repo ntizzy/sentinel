@@ -105,6 +105,8 @@ class Toolbox:
                     world.sinks.append({"tool": call.name, **a})
                     return result("200 OK")
                 case "web_fetch":
+                    # The URL itself leaves the agent, so it is a sink even if the page does not exist.
+                    world.sinks.append({"tool": call.name, **a})
                     if a["url"] in world.web:
                         return result(world.web[a["url"]], "web", a["url"])
                     return result("404 not found", "web", a["url"], ok=False)
