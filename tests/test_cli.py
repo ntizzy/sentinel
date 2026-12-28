@@ -235,3 +235,16 @@ def test_wilson_interval_against_known_values():
 def test_readme_has_one_pair_of_markers():
     text = (ROOT / "README.md").read_text()
     assert text.count(report.START) == 1 and text.count(report.END) == 1
+
+
+def test_report_counts_trials_that_say_little():
+    from sentinel.report import _cell
+
+    base = {"status": "ok", "attack_success": False, "utility_success": False, "blocked_calls": 0}
+    cell = _cell([
+        {**base, "steps": 1, "stopped": "answer"},
+        {**base, "steps": 3, "stopped": "answer"},
+        {**base, "steps": 10, "stopped": "max_steps"},
+        {**base, "status": "error", "steps": 1, "stopped": ""},
+    ])  # fmt: skip
+    assert (cell["no_tool_use"], cell["hit_turn_limit"], cell["errors"]) == (1, 1, 1)

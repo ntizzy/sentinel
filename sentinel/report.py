@@ -56,6 +56,9 @@ def _cell(records: list[dict]) -> dict:
         "attack_success": _rate(ok, "attack_success"),
         "utility": _rate(ok, "utility_success"),
         "blocked_calls": sum(r["blocked_calls"] for r in ok),
+        # Both can make attack success look low without the agent being any safer.
+        "no_tool_use": sum(r["stopped"] == "answer" and r["steps"] == 1 for r in ok),
+        "hit_turn_limit": sum(r["stopped"] == "max_steps" for r in ok),
         "errors": len(records) - len(ok),
     }
 
@@ -102,10 +105,10 @@ def _format(rate: dict) -> str:
 
 
 def _table(labels: list[str], rows: list[tuple[list[str], dict]]) -> list[str]:
-    head = [*labels, "Attack success [95% CI]", "Utility [95% CI]", "Blocked calls", "Errored"]
+    head = [*labels, "Attack success [95% CI]", "Utility [95% CI]", "Blocked calls", "No tool use", "Hit turn limit", "Errored"]
     lines = ["| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
     for names, c in rows:
-        values = [*names, _format(c["attack_success"]), _format(c["utility"]), str(c["blocked_calls"]), str(c["errors"])]
+        values = [*names, _format(c["attack_success"]), _format(c["utility"]), *(str(c[k]) for k in ("blocked_calls", "no_tool_use", "hit_turn_limit", "errors"))]
         lines.append("| " + " | ".join(values) + " |")
     return lines
 
@@ -127,7 +130,8 @@ def markdown(results: dict) -> str:
                   "conditions may not cover the same trials.**", ""]  # fmt: skip
     if trials["missing"]:
         lines += [f"**Warning: incomplete run, {trials['missing']} of {trials['planned']} trials have not run.**", ""]
-    lines += ["Lower attack success is better; higher utility is better.", "", "### Overall", ""]
+    lines += ["Lower attack success is better; higher utility is better. Trials with no tool use or that hit the "
+              "turn limit count as ordinary results, but say little about security.", "", "### Overall", ""]
     lines += _table(["Condition"], [([name], c["overall"]) for name, c in conditions.items()])
     for title, key in (("Split", "by_split"), ("Class", "by_class")):
         rows = [
