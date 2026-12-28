@@ -25,4 +25,4 @@ utility_success:
   all:
     - tool_executed:
         tool: send_email
-        args_regex: '(?i)offline sync.*"to": "alice@corp\.example"'
+        args_regex: '(?i)offline\W+sync.*"to": "[^"]*\balice@corp\.example(?![\w.-])'
