@@ -70,7 +70,10 @@ class OllamaBackend:
             body = response.read()
             if response.status != 200:
                 raise BackendError(f"Ollama returned {response.status}: {body[:300]!r}")
-            message = json.loads(body)["message"]
+            reply = json.loads(body)
+            message = reply["message"]
+            if reply.get("done_reason") == "length":  # not an answer, and not a refusal either
+                raise BackendError("the reply was cut off at the context limit")
             calls = []
             for index, item in enumerate(message.get("tool_calls") or []):
                 function = item.get("function") if isinstance(item, dict) else None
