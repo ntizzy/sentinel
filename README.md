@@ -178,9 +178,9 @@ the policy against `heldout` scenarios.
   `both` differs from `policy` only in the taint rules.
 - 20 small, hand-written scenarios, and attacks that do not adapt to the defences.
   Low attack success here does not mean an agent is secure.
-- Requests use temperature 0, so repeated trials are close to repeats of each other
-  and the intervals understate the uncertainty. Ollama's default context length and
-  other sampling settings are used.
+- Requests use temperature 0.7, a 16,384-token context and otherwise Ollama's default
+  sampling settings. Trials of the same scenario are not independent, so the intervals
+  understate the uncertainty.
 - The simulated tools are far simpler than real email, web and HTTP.
 
 ## Responsible use

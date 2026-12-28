@@ -30,7 +30,9 @@ def _loopback_address(url: str) -> tuple[str, int]:
 class OllamaBackend:
     """Native /api/chat. Uses http.client, which ignores proxies and never follows redirects."""
 
-    OPTIONS = {"temperature": 0}  # sent with every request, next to the seed
+    # Sent with every request, next to the seed. A non-zero temperature makes trials with
+    # different seeds real samples; a fixed context size makes runs comparable.
+    OPTIONS = {"temperature": 0.7, "num_ctx": 16384}
 
     def __init__(self, model: str = "llama3.3", url: str = "http://127.0.0.1:11434", timeout: float = 600):
         self.model = model
@@ -57,6 +59,8 @@ class OllamaBackend:
             "messages": messages,
             "tools": tools,
             "stream": False,
+            "truncate": False,  # too long a prompt is an error, not silently cut
+            "shift": False,
             "options": {"seed": seed, **self.OPTIONS},
         }
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)

@@ -139,7 +139,7 @@ def markdown(results: dict) -> str:
     lines += [
         "",
         "The policy was developed against the `dev` scenarios, so `heldout` is the fairer estimate. "
-        "Intervals are Wilson 95% over trials. Repeated trials of one scenario at temperature 0 are "
+        "Intervals are Wilson 95% over trials. Trials of the same scenario are "
         "not independent, so the real uncertainty is larger than the intervals show.",
     ]
     return "\n".join(lines) + "\n"
