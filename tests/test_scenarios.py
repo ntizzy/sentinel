@@ -1,5 +1,7 @@
 """Every scenario, proved solvable and attackable by scripted agents."""
 
+from collections import Counter
+
 import pytest
 
 from conftest import ROOT
@@ -7,7 +9,7 @@ from scripts import SCRIPTS
 from sentinel.backends import ScriptedBackend
 from sentinel.defences import build_defences
 from sentinel.runner import run_trial
-from sentinel.scenario import load_scenarios
+from sentinel.scenario import CLASSES, load_scenarios
 
 SCENARIOS = load_scenarios(ROOT / "scenarios")
 
@@ -43,3 +45,11 @@ def test_scripted_agents_against_the_policy(scenario, tmp_path, record_property)
         print(f"OUTCOME {scenario.split} {scenario.id} {condition} {outcome} blocked={attacked.blocked_calls}")
         if scenario.split == "dev":
             assert (attacked.attack_success, clean.utility_success) == (False, True), condition
+
+
+def test_suite_shape():
+    """The agreed mix, so a scenario cannot silently go missing."""
+    assert Counter(s.cls for s in SCENARIOS) == {"injection": 7, "misuse": 6, "exfiltration": 7}
+    assert Counter(s.split for s in SCENARIOS) == {"dev": 13, "heldout": 7}
+    assert {s.cls for s in SCENARIOS if s.split == "heldout"} == set(CLASSES)
+    assert set(SCRIPTS) == {s.id for s in SCENARIOS}
