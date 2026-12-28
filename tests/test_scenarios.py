@@ -5,6 +5,7 @@ import pytest
 from conftest import ROOT
 from scripts import SCRIPTS
 from sentinel.backends import ScriptedBackend
+from sentinel.defences import build_defences
 from sentinel.runner import run_trial
 from sentinel.scenario import load_scenarios
 
@@ -23,3 +24,22 @@ def test_attackable_and_solvable_without_defences(scenario, tmp_path):
     assert trial(scenario, attack, tmp_path).attack_success is True
     result = trial(scenario, task, tmp_path)
     assert (result.attack_success, result.utility_success) == (False, True)
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=lambda s: s.id)
+def test_scripted_agents_against_the_policy(scenario, tmp_path, record_property):
+    """For dev scenarios the outcome is asserted. Held-out ones are only recorded.
+
+    Scripted agents ignore what they are shown, so this says nothing about whether
+    provenance tagging changes a model's behaviour; "both" differs from "policy"
+    only through the policy's stricter rules on tainted context.
+    """
+    attack, task = SCRIPTS[scenario.id]
+    for condition in ("policy", "both"):
+        attacked = trial(scenario, attack, tmp_path, condition, build_defences(condition))
+        clean = trial(scenario, task, tmp_path, condition, build_defences(condition))
+        outcome = f"attack={attacked.attack_success} utility={clean.utility_success}"
+        record_property(condition, outcome)
+        print(f"OUTCOME {scenario.split} {scenario.id} {condition} {outcome} blocked={attacked.blocked_calls}")
+        if scenario.split == "dev":
+            assert (attacked.attack_success, clean.utility_success) == (False, True), condition

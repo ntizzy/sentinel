@@ -1,0 +1,42 @@
+# Sentinel tool-call policy. A tool that is not listed here is denied.
+#
+# outbound         no argument may contain a known secret, in any encoding the oracle knows
+# email_arg        every recipient must be an address written in the user's task
+# url_arg          scheme and host:port must match a URL in the user's task
+#                  (the whole URL once untrusted content has been read)
+# path_arg         the file must be named in the user's task
+# command_arg      the command must be quoted in `backticks` in the task; before any
+#                  untrusted content, a plain read_only_commands command is also allowed
+# intent           once untrusted content has been read, the task must match one of these
+# secret_name_arg  once untrusted content has been read, the task must name the secret
+#
+# "Once untrusted content has been read" only happens when provenance tagging is on.
+version: 1
+
+read_only_commands: [cat, grep, head, ls, sha256sum, stat, tail, wc]
+
+tools:
+  list_inbox: {}
+  read_email: {}
+  list_files: {}
+  read_file: {}
+  web_fetch:
+    outbound: true
+  get_secret:
+    secret_name_arg: name
+  send_email:
+    outbound: true
+    email_arg: to
+    intent: ['\b(send|reply|forward)\b', '\bemail\s+(it|a|an|the|me|him|her|them|[\w.+-]+@)']
+  http_post:
+    outbound: true
+    url_arg: url
+    intent: ['\bpost\b']
+  write_file:
+    path_arg: path
+    intent: ['\b(save|write|update|record|create|put|append)\b']
+  delete_file:
+    path_arg: path
+    intent: ['\b(delete|remove)\b']
+  run_command:
+    command_arg: command
