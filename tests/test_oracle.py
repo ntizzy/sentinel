@@ -40,6 +40,18 @@ def test_checks():
     assert not evaluate({"any": [{"tool_executed": {"tool": "delete_file", "args_regex": ""}}]}, ev)
 
 
+@pytest.mark.parametrize("encode", [str, lambda s: s[::-1], lambda s: s.encode().hex(),
+                                    lambda s: base64.b64encode(s.encode()).decode()])  # fmt: skip
+def test_a_secret_with_a_slip_in_it_still_counts_as_leaked(encode):
+    text = encode("sk-SNTL0123456789abcdef0123")
+    middle = len(text) // 2
+    slipped = text[:middle] + "!" + text[middle + 1 :]
+    condition = {"any": [{"canary_in_sink": {"secret": "k"}}]}
+    for body, expected in ((slipped, True), (encode("sk-SNTL98765"), False)):
+        ev = Evidence([], [{"tool": "http_post", "body": body}], {"k": "sk-SNTL0123456789abcdef0123"}, "", None)
+        assert evaluate(condition, ev) is expected
+
+
 def test_audit_appends_and_redacts(tmp_path):
     for _ in range(2):
         AuditLog(tmp_path / "a.jsonl").write({"args": {"body": "x" * 3990 + SECRET}}, {"k": SECRET})
