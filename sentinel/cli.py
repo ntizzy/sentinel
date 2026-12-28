@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[1]
 PACKAGE = Path(__file__).resolve().parent
 POLICY = DEFAULT_POLICY
 # Settings that must be identical for a run to be resumed.
-MUST_MATCH = ("model", "digest", "options", "seed", "trials", "conditions", "scenarios",
+MUST_MATCH = ("model", "digest", "ollama_version", "options", "seed", "trials", "conditions", "scenarios",
               "scenarios_sha256", "policy_sha256", "code_sha256")  # fmt: skip
 
 
@@ -167,6 +167,9 @@ def bench(args: argparse.Namespace) -> int:
     interrupted = False
     try:
         for number, (scenario, condition, seed) in enumerate(todo, 1):
+            # Read again for every trial, and a broken policy denies everything: never score that.
+            if not POLICY.is_file() or hashlib.sha256(POLICY.read_bytes()).hexdigest() != settings["policy_sha256"]:
+                raise Abort(f"the policy file changed during the run; restore it, then rerun with --out {out}")
             trial = run_trial(scenario, backend, out, build_defences(condition, POLICY), condition, seed)
             _append(out / report.TRIALS, asdict(trial))
             outcome = (f"attack={trial.attack_success} utility={trial.utility_success}"

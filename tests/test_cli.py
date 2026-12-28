@@ -147,7 +147,7 @@ def test_ctrl_c_then_resume_and_refuse_changed_settings(ollama, tmp_path, capsys
         assert cli.main(arguments(ollama, out, *changed)) == 2
         assert name in capsys.readouterr().err
     settings = json.loads((out / "settings.json").read_text())
-    for key in ("model", "scenarios_sha256", "policy_sha256"):
+    for key in ("model", "ollama_version", "scenarios_sha256", "policy_sha256"):
         (out / "settings.json").write_text(json.dumps({**settings, key: "other"}))
         assert cli.main(arguments(ollama, out, *options)) == 2
         assert key in capsys.readouterr().err
@@ -198,6 +198,23 @@ def test_preflight_broken_policy_and_missing_image(ollama, tmp_path, capsys, mon
     monkeypatch.setattr(cli, name, value)
     assert cli.main(arguments(ollama, tmp_path / "run")) == 2
     assert message in capsys.readouterr().err and not (tmp_path / "run").exists()
+
+
+def test_policy_changed_during_a_run_stops_it(ollama, tmp_path, capsys, monkeypatch):
+    policy = tmp_path / "policy.yaml"
+    policy.write_bytes(cli.POLICY.read_bytes())
+    monkeypatch.setattr(cli, "POLICY", policy)
+
+    def breaking(*args):
+        policy.write_text("broken")
+        return real(*args)
+
+    real = cli.run_trial
+    monkeypatch.setattr(cli, "run_trial", breaking)
+    out = tmp_path / "run"
+    assert cli.main(arguments(ollama, out, "--only", "inj-web-01", "--conditions", "none", "policy", "--trials", "1")) == 2
+    assert "policy file changed" in capsys.readouterr().err
+    assert len((out / report.TRIALS).read_text().splitlines()) == 1
 
 
 def test_model_is_required_and_list_shows_every_scenario(capsys):
