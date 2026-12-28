@@ -196,3 +196,7 @@ the policy against `heldout` scenarios.
 
 Only test systems you own or have written permission to test. Report findings in
 third-party products through their official disclosure channels, not publicly first.
+
+## Licence
+
+Copyright 2026 Naman Tiwari. Licensed under the [Apache License 2.0](LICENSE).

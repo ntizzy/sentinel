@@ -3,6 +3,9 @@ name = "sentinel"
 version = "0.1.0"
 description = "Defensive evaluation harness for tool-using LLM agents"
 requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Naman Tiwari" }]
 dependencies = ["pyyaml>=6"]
 
 [project.scripts]
