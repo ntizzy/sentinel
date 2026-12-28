@@ -47,7 +47,8 @@ def test_chat(server, monkeypatch):
     assert path == "/api/chat" and sent["model"] == "m" and sent["options"]["seed"] == 7 and sent["stream"] is False
 
 
-@pytest.mark.parametrize("status,payload", [(500, {"error": "x"}), (302, {}), (200, {"nothing": 1})])
+@pytest.mark.parametrize("status,payload", [(500, {"error": "x"}), (302, {}), (200, {"nothing": 1}),
+                                            (200, {"message": {"content": "cut"}, "done_reason": "length"})])
 def test_bad_responses(server, status, payload):
     server.reply = (status, payload)
     with pytest.raises(BackendError):
