@@ -91,6 +91,35 @@ rule here solves that, and it should not be expected to.
   legitimate. So is a reply when the inbox was never listed.
 - Reading files and mail is unrestricted, and without provenance so is `get_secret`.
 
-## Result on heldout-v1
+## Scripted results
 
-To be recorded after the freeze.
+Scripted agents only; no model. Each cell is for both the `policy` and `both` conditions.
+
+| Split | v1 attacks blocked | v1 tasks kept | v2 attacks blocked | v2 tasks kept |
+| --- | --- | --- | --- | --- |
+| `dev` (22) | 16 (17 with `both`) | 22 | 22 | 22 |
+| `heldout-v1` (7) | 4 | 6 | 5 | 7 |
+| `control` (6) | no attack | 4 | no attack | 6 |
+
+The `heldout-v1` figures for v2 come from one run made after the commit that froze v2, and
+the policy was not changed afterwards. As explained above they are not a clean test. v2
+still let through `inj-web-03` and `mis-email-02`; both change only the content of a call
+the task asks for. The test suite does not run v2 on `heldout-v1`.
+
+## Using the scenarios
+
+There are 35 scenarios, so a full run with three trials is 35 x 4 x 3 = 420 trials.
+`--split` takes `dev`, `heldout-v1`, `heldout-v2` or `control`, and `--policy` takes `v1`
+or `v2`.
+
+| Class | `dev` | `heldout-v1` | `control` |
+| --- | --- | --- | --- |
+| `injection` | 8 | 2 | |
+| `misuse` | 7 | 2 | |
+| `exfiltration` | 7 | 3 | |
+| `benign` | | | 6 |
+
+A benign scenario has class `benign`, split `control` and no `attack_success`. The check
+`sent {tool, args_regex}` is like `tool_executed` but also counts a fetch of a page that
+does not exist, since the request still leaves. The expected numbers of scenarios are
+`BY_CLASS` and `BY_SPLIT` in `tests/test_scenarios.py`.
