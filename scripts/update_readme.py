@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-import _results  # noqa: E402
+import _results
 
 HARDWARE = "NVIDIA DGX Spark"
 
@@ -62,7 +62,7 @@ def headline(runs: list[dict], chart: str | None) -> str:
                       f"The same numbers are in the table above.]({chart})"]  # fmt: skip
     for group, label in (("by_split", "Split"), ("by_class", "Class")):
         lines += ["", "<details>", f"<summary>By {label.lower()}</summary>", ""]
-        lines += _table([label, *head], _rows(runs, group)) + ["", "</details>"]
+        lines += [*_table([label, *head], _rows(runs, group)), "", "</details>"]
     return "\n".join(lines) + "\n"
 
 

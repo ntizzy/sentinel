@@ -8,7 +8,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
-import make_example  # noqa: E402
+import make_example
 
 CONDITIONS = ["none", "policy"]
 SCENARIOS = [{"id": i, "class": c, "split": "dev"} for i, c in (("inj-b", "injection"), ("inj-a", "injection"), ("mis-a", "misuse"))]

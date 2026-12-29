@@ -11,8 +11,10 @@ from conftest import ROOT
 from sentinel import report
 
 sys.path.insert(0, str(ROOT / "scripts"))
-import chart  # noqa: E402
-import update_readme  # noqa: E402
+import itertools
+
+import chart
+import update_readme
 
 SCENARIOS = [{"id": "a", "class": "injection", "split": "dev"}, {"id": "b", "class": "misuse", "split": "heldout"}]
 
@@ -58,7 +60,7 @@ def test_text_does_not_overlap(tmp_path):
         lines.setdefault(y, []).append((left, left + width))
     for spans in lines.values():
         spans.sort()
-        assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:]))
+        assert all(a[1] <= b[0] for a, b in itertools.pairwise(spans))
 
 
 def test_unfinished_or_incomparable_runs_are_refused(tmp_path, capsys):
