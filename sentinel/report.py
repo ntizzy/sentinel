@@ -138,8 +138,12 @@ def _overhead(conditions: dict) -> list[str]:
 def markdown(results: dict) -> str:
     run, trials, conditions = results["run"], results["trials"], results["conditions"]
     options = ", ".join(f"{k}={v}" for k, v in run["options"].items())
+    if run.get("backend") == "openai":
+        model = f"- Model: `{run['model']}`, OpenAI-compatible server, {options}"
+    else:
+        model = f"- Model: `{run['model']}` (digest `{run['digest'][:12]}`), Ollama {run['ollama_version']}, {options}"
     lines = [
-        f"- Model: `{run['model']}` (digest `{run['digest'][:12]}`), Ollama {run['ollama_version']}, {options}",
+        model,
         f"- {len(run['scenarios'])} scenarios, {run['trials']} trials each per condition, "
         f"seeds {run['seed']} to {run['seed'] + run['trials'] - 1}",
         f"- Code `{run['git_commit'][:12]}{'-dirty' if run['git_commit'].endswith('-dirty') else ''}`, "

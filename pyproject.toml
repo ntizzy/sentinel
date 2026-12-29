@@ -23,6 +23,7 @@ packages = ["sentinel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["docker: needs a working Docker and the sandbox image"]
 
 [tool.ruff]
 line-length = 120
