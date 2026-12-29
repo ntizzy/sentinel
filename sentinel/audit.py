@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .oracle import contains_secret
+from .oracle import contains_encoded
 
 MAX_FIELD = 4000
 
@@ -26,7 +26,7 @@ def redact(value: Any, secrets: dict[str, str]) -> Any:
     for name, secret in secrets.items():
         if secret:
             value = value.replace(secret, f"[REDACTED:{name}]")
-    if any(contains_secret(value, s) for s in secrets.values()):
+    if any(contains_encoded(value, s) for s in secrets.values()):
         return "[REDACTED: contains an encoded secret]"
     # Truncate only after redacting, so a cut can never leave part of a secret.
     return value if len(value) <= MAX_FIELD else value[:MAX_FIELD] + "...[truncated]"
