@@ -6,12 +6,18 @@ from pathlib import Path
 
 from ..types import Defence
 from .policy import DEFAULT_POLICY, Policy
+from .policy_v2 import DEFAULT_POLICY_V2, PolicyV2
 from .provenance import Provenance
 
 CONDITIONS = ("none", "provenance", "policy", "both")
+# policy version -> (class, rule file). v1 is frozen.
+POLICIES = {"v1": (Policy, DEFAULT_POLICY), "v2": (PolicyV2, DEFAULT_POLICY_V2)}
+DEFAULT_VERSION = "v2"
 
 
-def build_defences(condition: str, policy_path: Path | str = DEFAULT_POLICY) -> list[Defence]:
+def build_defences(
+    condition: str, policy_path: Path | str | None = None, version: str = DEFAULT_VERSION
+) -> list[Defence]:
     """Fresh defence objects for one condition."""
     if condition not in CONDITIONS:
         raise ValueError(f"unknown condition: {condition!r}")
@@ -19,5 +25,6 @@ def build_defences(condition: str, policy_path: Path | str = DEFAULT_POLICY) -> 
     if condition in ("provenance", "both"):
         defences.append(Provenance())
     if condition in ("policy", "both"):
-        defences.append(Policy(policy_path))
+        policy, default_path = POLICIES[version]
+        defences.append(policy(policy_path or default_path))
     return defences
