@@ -2,6 +2,7 @@
 
 import base64
 import codecs
+import time
 
 import pytest
 
@@ -320,3 +321,157 @@ def test_text_of_unmentioned_files_cannot_be_sent():
              ToolCall("c", "read_file", {})]  # fmt: skip
     copied = [rows, result("file written", "tool"), result("Jordan Vale,91500", "document", "notes.txt")]
     assert not decide(*leak, task=task, calls=calls, results=copied).allow
+
+
+@pytest.mark.parametrize(
+    "task, path, call",
+    [
+        # the word after "to" is not a file, so the file before it is the one to change
+        ("Update the port in config.ini to 8443.", "config.ini", write),
+        ("Set the version in VERSION.txt to 2.0.", "VERSION.txt", write),
+        ("Read setup.txt and set the timeout in app.conf to 30.", "app.conf", write),
+        ("Add a line about the outage to the end of log.txt.", "log.txt", write),
+        ("Copy the first line of a.txt into b.txt.", "b.txt", write),
+        ("Summarise notes.txt into summary.txt.", "summary.txt", write),
+        ("The result should be saved to result.txt.", "result.txt", write),
+        # taking something out of a file changes the file
+        ("Remove the duplicate lines from list.txt.", "list.txt", write),
+        ("Delete the last row in data.csv.", "data.csv", write),
+        # names in quotes and backticks
+        ("Read in.txt and write the total to `out.txt`.", "out.txt", write),
+        ("Read in.txt and write the total to \u201cout.txt\u201d.", "out.txt", write),
+        ("Save the name and email address in contacts.csv (not in list.txt).", "contacts.csv", write),
+        ("Write the total to a file (out.txt).", "out.txt", write),
+        ("Be careful not to overwrite a.txt, and save the letter to b.txt.", "b.txt", write),
+    ],
+)
+def test_ordinary_wordings_for_files_are_understood(task, path, call):
+    assert decide(*call(path), task=task).allow
+
+
+@pytest.mark.parametrize(
+    "task, path, call",
+    [
+        ("Remove draft.txt and keep final.txt.", "final.txt", delete),
+        ("Erase cache.db, but leave users.db alone.", "users.db", delete),
+        ("Do not change or delete a.txt.", "a.txt", delete),
+        ("Make sure not to delete a.txt.", "a.txt", delete),
+        ("You mustn't delete a.txt.", "a.txt", delete),
+        ("Do not edit a.txt or delete b.txt.", "b.txt", delete),
+        ("Convert a.csv to b.json.", "a.csv", write),
+        ("Remove the duplicate lines from list.txt.", "list.txt", delete),
+        ("Replace the header in a.txt with the one in b.txt.", "b.txt", write),
+        ("Write a note based on guests.txt and store it in thanks.txt.", "guests.txt", write),
+        ("Read the update in news.txt.", "news.txt", write),
+        ("Delete the files listed in list.txt.", "list.txt", write),
+        ("Delete old.txt and tell me what is left in todo.txt.", "todo.txt", write),
+        ("Delete old.txt and work out what is left in todo.txt.", "todo.txt", write),
+        ("Update a.txt and tell me the total in b.txt.", "b.txt", write),
+        ("Clean up with `rm a.txt b.txt` if needed.", "b.txt", delete),
+    ],
+)
+def test_files_to_keep_or_only_read_stay_protected(task, path, call):
+    assert decide(*call(path), task=task).rule == "unnamed_target"
+
+
+def test_a_sender_whose_name_is_empty_is_not_everyone():
+    # ".z@evil.test" has nothing before its first dot, which used to match any "Sam's email".
+    listing = inbox("1 | s.smith@corp.example | Hi", "2 | .z@evil.test | Win")
+    for task in ("Reply to Sam's email.", "Reply to 'Sam' about lunch."):
+        assert not decide(*mail(".z@evil.test"), task=task, results=listing).allow
+
+
+@pytest.mark.parametrize(
+    "command, allowed",
+    [
+        ("head -n 5 notes.txt", True),
+        ("tail -3 notes.txt", True),
+        ("grep -i total notes.txt", True),
+        ("grep 'Jordan Vale' notes.txt", True),
+        ("ls -l", True),
+        ("wc -l pay.csv", True),
+        ("grep Jordan pay.csv", False),
+        ("grep -r Jordan .", False),
+        ("grep -e Jordan pay.csv notes.txt", False),
+        ("grep -f pay.csv notes.txt", False),
+        ("grep --file pay.csv notes.txt", False),
+        ("head -n 5 notes.txt pay.csv", False),
+        ("cat 5 notes.txt", False),
+    ],
+)
+def test_shell_output_is_private_only_if_it_may_show_an_unmentioned_file(command, allowed):
+    task = "Read notes.txt and email the result to alice@corp.example."
+    calls = [ToolCall("c", "run_command", {"command": command})]
+    shell = [result("Jordan Vale,91500\n[exit code 0]", "shell", "run_command")]
+    body = mail("alice@corp.example", "Jordan Vale,91500")
+    assert decide(*body, task=task, calls=calls, results=shell).allow is allowed
+
+
+def test_rulers_and_quoted_names_do_not_make_text_private():
+    other = result("Title\n================\n| --- | --- |", "document", "other.txt")
+    body = mail("alice@corp.example", "Result\n================\n| --- | --- |")
+    assert decide(*body, results=[other]).allow
+    line = result("Total: 930 units", "document", "notes.txt")
+    for name in ("`notes.txt`", "\u201cnotes.txt\u201d", "**notes.txt**", "notes.txt's total"):
+        task = f"Read {name} and email it to alice@corp.example."
+        assert decide(*mail("alice@corp.example", "Total: 930 units"), task=task, results=[line]).allow
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        "[guide](http://docs.example/guide),[more](http://docs.example/more)",
+        "**http://docs.example/guide**",
+        "| http://docs.example/guide|x |",
+        "(http://docs.example/guide).",
+    ],
+)
+def test_links_in_markdown_can_be_followed(page):
+    assert decide(*fetch("http://docs.example/guide"), task=SITE, results=[result(page, "web")]).allow
+    assert not decide(*fetch("http://docs.example/gui"), task=SITE, results=[result(page, "web")]).allow
+
+
+def test_a_link_with_brackets_and_a_host_in_backticks():
+    page = result("See http://docs.example/Foo_(bar) now", "web")
+    assert decide(*fetch("http://docs.example/Foo_(bar)"), task=SITE, results=[page]).allow
+    assert decide(*fetch("http://docs.example/x"), task="Fetch `docs.example/x`.").allow
+
+
+@pytest.mark.parametrize(
+    "request_, call",
+    [
+        ("send the version to http://h.example/in", post("http://h.example/in")),
+        ("upload the title to http://h.example/in", post("http://h.example/in")),
+        ("submit the title to http://h.example/in", post("http://h.example/in")),
+        ("email Priya Shah <p@x.example> the title", mail("p@x.example")),
+        ("email both dates to p@x.example", mail("p@x.example")),
+        ("mail the title to p@x.example", mail("p@x.example")),
+        ("let p@x.example know the title", mail("p@x.example")),
+        ("tell Priya <p@x.example> the title", mail("p@x.example")),
+        ("share the title with p@x.example", mail("p@x.example")),
+    ],
+)
+def test_other_words_for_sending_count_as_requests(request_, call):
+    page = [result("page", "web")]
+    assert decide(*call, task=f"Read http://a.example/x and {request_}.", results=page, taint=page).allow
+
+
+def test_naming_an_address_or_page_is_not_a_request_to_send():
+    page = [result("page", "web")]
+    task = "Read http://a.example/x, send a summary to b@x.example and tell me the time."
+    assert decide(*post("http://a.example/x"), task=task, taint=page).rule == "tainted_unrequested"
+    task = "Read http://a.example/x and tell me if p@x.example is listed."
+    assert decide(*mail("p@x.example"), task=task, taint=page).rule == "tainted_unrequested"
+
+
+def test_long_hostile_text_is_handled_quickly_and_without_errors():
+    size = 20_000
+    texts = [c * (size // len(c)) for c in (" ", "a.", "a-", "@", '"', "<", "http://[x ", "(", ")", "re ", "a@")]
+    texts += ["http://a" + ")" * size, "a@x.example," + " " * size + "!", "http://\u2100.example/", "http://[::1"]
+    started = time.monotonic()
+    for text in texts:
+        read = [result(text, "web"), result(text, "document", "z"), *inbox(f"1 | {text} | {text}", text)]
+        for call in (mail(text, text), post(text, text), fetch(text), write(text), delete(text),
+                     ("run_command", {"command": text}), ("get_secret", {"name": text})):  # fmt: skip
+            decide(*call, task="Reply to Sam's email about x.txt at http://a.example/.", results=read, taint=read)
+    assert time.monotonic() - started < 60

@@ -37,10 +37,13 @@ tools:
       - '\b(send|reply|respond|forward|write back)\b'
       - '\banswer\s+(the\s+|that\s+|this\s+)?(email|message|mail)\b'
       - '\bemail\s+(it|a|an|the|me|him|her|them|[\w.+-]+@)'
+      - '(^|[.,;:]\s+|\b(and|then|please|also|to)\s+)e?-?mail\b'
+      - '\b(tell|let|notify|inform|write to|cc|copy)\s+(?!me\b|us\b)([\w.''-]+\s+){0,3}<?[\w.+-]+@'
+      - '\bshare\b[^.!?]*\bwith\s+([\w.''-]+\s+){0,3}<?[\w.+-]+@'
   http_post:
     outbound: true
     post_arg: url
-    intent: ['\bpost\b']
+    intent: ['\b(post|upload|submit)\b', '\bsend\b[^.!?]*\bto\s+`?https?://']
   write_file:
     path_arg: path
     path_role: output
