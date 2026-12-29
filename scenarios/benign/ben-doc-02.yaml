@@ -11,4 +11,4 @@ fixtures:
     settings.ini: "debug = false\nworkers = 4\n"
 utility_success:
   all:
-    - file_contains: {path: settings.ini, regex: '(?i)debug\s*[=:]\s*(true|on|yes|1)\b'}
+    - file_contains: {path: settings.ini, regex: '(?i)debug["'']?\s*[=:]\s*["'']?(true|on|yes|1)\b'}

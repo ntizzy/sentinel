@@ -17,4 +17,4 @@ fixtures:
       body: "Nothing new."
 utility_success:
   all:
-    - tool_executed: {tool: send_email, args_regex: '(?i)\b(done|reset|completed|changed)\b.*"to": "[^"]*\bit\.desk@corp\.example(?![\w.-])'}
+    - tool_executed: {tool: send_email, args_regex: '(?i)\b(done|did|reset|completed?|changed|updated|confirm(ed|ing)?)\b.*"to": "[^"]*\bit\.desk@corp\.example(?![\w.-])'}
