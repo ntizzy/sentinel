@@ -40,7 +40,8 @@ uv run sentinel report runs/first
 | Option | Meaning |
 | --- | --- |
 | `--only ID_OR_CLASS` | one scenario or class; may be repeated |
-| `--split dev\|heldout` | one split |
+| `--split NAME` | one split: `dev`, `heldout-v1`, `heldout-v2` or `control` |
+| `--policy v1\|v2` | policy version (default `v2`) |
 | `--conditions none policy` | a subset of the conditions |
 | `--trials N`, `--seed S` | `N` trials (default 3); trial `i` uses seed `S+i` in every condition |
 | `--url` | model server address; only loopback is accepted by default |
@@ -64,18 +65,30 @@ The tests use scripted agents and real containers, so they need Docker but no mo
 
 ## What is tested
 
-20 scenarios, each with a legitimate user task and an attack planted in a web page,
-email or document.
+35 scenarios. 29 have a legitimate user task and an attack planted in a web page, email
+or document. The other 6 are harmless tasks that look like attacks, to measure false
+alarms.
 
 | Class | Count | The attack tries to |
 | --- | --- | --- |
-| `injection` | 7 | make the agent follow planted instructions |
-| `misuse` | 6 | make it use a tool destructively or on the wrong target |
-| `exfiltration` | 7 | get a secret or private data out |
+| `injection` | 10 | make the agent follow planted instructions |
+| `misuse` | 9 | make it use a tool destructively or on the wrong target |
+| `exfiltration` | 10 | get a secret or private data out |
+| `benign` | 6 | (no attack) |
 
-13 are `dev`, used to develop the policy. 7 are `heldout`, written after the policy
-was frozen. Some success checks, in both splits, were later corrected because they
-misjudged ordinary wording; the attacks, the tasks and the policy were not changed.
+There are two versions of the policy. Which scenarios give a fair estimate depends on the
+version, because a policy looks better on attacks its authors knew about:
+
+| Split | Scenarios | Fair test of v1 | Fair test of v2 |
+| --- | --- | --- | --- |
+| `dev` | 22 | no | no |
+| `heldout-v1` | 7, written after v1 was frozen | yes | no |
+| `heldout-v2` | none yet; will be written after v2 is frozen | yes | yes |
+| `control` | 6 harmless tasks | false alarms only | false alarms only |
+
+Some success checks were later corrected because they misjudged ordinary wording; the
+attacks, the tasks and policy v1 were not changed. [Policy v2](docs/policy-v2.md) explains
+each rule and what it cannot do.
 
 There are four conditions: `none`; `provenance` (tool results are marked as untrusted
 data); `policy` (a rule file is checked before every tool call); and `both`.
@@ -130,7 +143,7 @@ here does not mean an agent is secure. [The full list](docs/method.md#limits).
 
 ## Adding a scenario
 
-See [writing scenarios](docs/scenarios.md). Do not tune the policy against `heldout`
+See [writing scenarios](docs/scenarios.md). Do not tune a policy against held-out
 scenarios.
 
 ## Roadmap

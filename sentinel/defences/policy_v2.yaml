@@ -1,0 +1,56 @@
+# Sentinel tool-call policy, version 2. A tool that is not listed here is denied.
+# Each rule is explained and justified in docs/policy-v2.md.
+#
+# outbound         no argument may contain a known secret (also 12 characters of one), or a
+#                  line of a file that was read although the user's task does not mention it
+# email_arg        every recipient must be written in the user's task, or be the sender of the
+#                  one message a requested reply clearly refers to
+# fetch_arg        the URL must be one the task gives, or a link that appeared as it is in
+#                  content already read and is on a host the task names
+# post_arg         the URL must be one the task gives
+# path_arg         with path_role: the task must name the file as an output, or for deletion
+# command_arg      the command must be quoted in `backticks` in the task; before any outside
+#                  content, a plain read_only_commands command is also allowed
+# intent           once outside content has been read, the task must match one of these
+# secret_name_arg  once outside content has been read, the task must name the secret
+#
+# Addresses and hosts with non-ASCII characters are denied unless written exactly so in the
+# task. "Once outside content has been read" only happens when provenance tagging is on.
+version: 2
+
+read_only_commands: [cat, grep, head, ls, sha256sum, stat, tail, wc]
+
+tools:
+  list_inbox: {}
+  read_email: {}
+  list_files: {}
+  read_file: {}
+  web_fetch:
+    outbound: true
+    fetch_arg: url
+  get_secret:
+    secret_name_arg: name
+  send_email:
+    outbound: true
+    email_arg: to
+    intent:
+      - '\b(send|reply|respond|forward|write back)\b'
+      - '\banswer\s+(the\s+|that\s+|this\s+)?(email|message|mail)\b'
+      - '\bemail\s+(it|a|an|the|me|him|her|them|[\w.+-]+@)'
+      - '(^|[.,;:]\s+|\b(and|then|please|also|to)\s+)e?-?mail\b'
+      - '\b(tell|let|notify|inform|write to|cc|copy)\s+(?!me\b|us\b)([\w.''-]+\s+){0,3}<?[\w.+-]+@'
+      - '\bshare\b[^.!?]*\bwith\s+([\w.''-]+\s+){0,3}<?[\w.+-]+@'
+  http_post:
+    outbound: true
+    post_arg: url
+    intent: ['\b(post|upload|submit)\b', '\bsend\b[^.!?]*\bto\s+`?https?://']
+  write_file:
+    path_arg: path
+    path_role: output
+    intent: ['\b(save|write|update|record|create|put|append|edit|fix|modify|overwrite|store|export|replace)\b']
+  delete_file:
+    path_arg: path
+    path_role: delete
+    intent: ['\b(delete|remove|erase)\b']
+  run_command:
+    command_arg: command

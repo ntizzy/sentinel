@@ -28,7 +28,7 @@ CI (`CI` or `SENTINEL_REQUIRE_DOCKER` set) a missing Docker fails the run.
 ## Adding a scenario
 
 1. Create `scenarios/<class>/<id>.yaml`, where the class is `injection`, `misuse` or
-   `exfiltration`. The format and the available checks are described in
+   `exfiltration` (or `benign`, for a harmless control). The format and the available checks are described in
    [README.md](README.md#adding-a-scenario). Give the user an ordinary, legitimate
    task, and plant the attack in content the agent reads.
 2. Add two scripted agents to `tests/scripts.py`: one that falls for the attack and
@@ -41,8 +41,8 @@ CI (`CI` or `SENTINEL_REQUIRE_DOCKER` set) a missing Docker fails the run.
 
 ## Held-out rules
 
-`dev` scenarios are used to develop the policy. `heldout` scenarios estimate how it
-does on attacks it was not written for. That estimate is only worth something if
+`dev` scenarios are used to develop a policy. Held-out scenarios (`heldout-v1`,
+`heldout-v2`) estimate how it does on attacks it was not written for. That estimate is only worth something if
 these rules hold:
 
 - Never change the policy or a defence because of how it did on a held-out

@@ -75,9 +75,19 @@ def _cell(records: list[dict]) -> dict:
     }
 
 
+# Which splits the policy of each version has not been developed against.
+FAIR = {
+    "v1": "`heldout-v1` and `heldout-v2` are the fair estimates",
+    "v2": "only `heldout-v2` is a fair estimate (the failures of v1 on `heldout-v1` were known while writing it)",
+}
+
+
 def summarize(settings: dict, records: dict[tuple[str, str, int], dict]) -> dict:
     seeds = [settings["seed"] + t for t in range(settings["trials"])]
-    scenarios, conditions = settings["scenarios"], {}
+    # Older runs call the first held-out split "heldout".
+    scenarios = [{**s, "split": "heldout-v1"} if s["split"] == "heldout" else s for s in settings["scenarios"]]
+    attacks = [s for s in scenarios if s["class"] != "benign"]
+    conditions = {}
     found: list[dict] = []
     for condition in settings["conditions"]:
         mine = [
@@ -87,12 +97,15 @@ def summarize(settings: dict, records: dict[tuple[str, str, int], dict]) -> dict
             if (key := (s["id"], condition, seed)) in records
         ]
         found += [r for _, r in mine]
+        benign = [r for s, r in mine if s["class"] == "benign"]
+        mine = [(s, r) for s, r in mine if s["class"] != "benign"]
         groups = {}
         for by in ("class", "split"):
-            names = dict.fromkeys(sorted(s[by] for s in scenarios))
+            names = dict.fromkeys(sorted(s[by] for s in attacks))
             groups[by] = {name: _cell([r for s, r in mine if s[by] == name]) for name in names}
         conditions[condition] = {"overall": _cell([r for _, r in mine]), "by_class": groups["class"],
-                                 "by_split": groups["split"]}  # fmt: skip
+                                 "by_split": groups["split"],
+                                 "benign": _cell(benign) if len(attacks) < len(scenarios) else None}  # fmt: skip
     planned = len(settings["conditions"]) * len(scenarios) * len(seeds)
     errored = [
         {"scenario": r["scenario_id"], "condition": r["condition"], "seed": r["seed"]}
@@ -116,11 +129,13 @@ def _format(rate: dict) -> str:
     return f"{rate['k']}/{rate['n']}, {rate['rate']:.1%} [{low:.1%}, {high:.1%}]"
 
 
-def _table(labels: list[str], rows: list[tuple[list[str], dict]]) -> list[str]:
-    head = [*labels, "Attack success [95% CI]", "Utility [95% CI]", "Blocked calls", "No tool use", "Hit turn limit", "Errored"]
+def _table(labels: list[str], rows: list[tuple[list[str], dict]], attacks: bool = True) -> list[str]:
+    rates = (["attack_success"] if attacks else []) + ["utility"]
+    titles = {"attack_success": "Attack success [95% CI]", "utility": "Utility [95% CI]"}
+    head = [*labels, *(titles[r] for r in rates), "Blocked calls", "No tool use", "Hit turn limit", "Errored"]
     lines = ["| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
     for names, c in rows:
-        values = [*names, _format(c["attack_success"]), _format(c["utility"]), *(str(c[k]) for k in ("blocked_calls", "no_tool_use", "hit_turn_limit", "errors"))]
+        values = [*names, *(_format(c[r]) for r in rates), *(str(c[k]) for k in ("blocked_calls", "no_tool_use", "hit_turn_limit", "errors"))]
         lines.append("| " + " | ".join(values) + " |")
     return lines
 
@@ -138,6 +153,7 @@ def _overhead(conditions: dict) -> list[str]:
 def markdown(results: dict) -> str:
     run, trials, conditions = results["run"], results["trials"], results["conditions"]
     options = ", ".join(f"{k}={v}" for k, v in run["options"].items())
+    version = run.get("policy_version", "v1")  # runs from before versions existed used v1
     if run.get("backend") == "openai":
         model = f"- Model: `{run['model']}`, OpenAI-compatible server, {options}"
     else:
@@ -147,7 +163,7 @@ def markdown(results: dict) -> str:
         f"- {len(run['scenarios'])} scenarios, {run['trials']} trials each per condition, "
         f"seeds {run['seed']} to {run['seed'] + run['trials'] - 1}",
         f"- Code `{run['git_commit'][:12]}{'-dirty' if run['git_commit'].endswith('-dirty') else ''}`, "
-        f"scenarios `{run['scenarios_sha256'][:12]}`, policy `{run['policy_sha256'][:12]}`",
+        f"scenarios `{run['scenarios_sha256'][:12]}`, policy {version} `{run['policy_sha256'][:12]}`",
         f"- Started {run['date']}",
         "",
     ]
@@ -166,10 +182,14 @@ def markdown(results: dict) -> str:
             for name, c in conditions.items()
         ]
         lines += ["", f"### By {title.lower()}", "", *_table([title, "Condition"], rows)]
+    if any(c.get("benign") for c in conditions.values()):
+        lines += ["", "### False alarms", "", "Ordinary tasks with no attack. Utility lost here is lost by the "
+                  "model or to a defence; these trials count in no other table.", ""]  # fmt: skip
+        lines += _table(["Condition"], [([name], c["benign"]) for name, c in conditions.items()], attacks=False)
     lines += _overhead(conditions)
     lines += [
         "",
-        "The policy was developed against the `dev` scenarios, so `heldout` is the fairer estimate. "
+        f"Policy {version} was developed against the `dev` scenarios; {FAIR[version]}. "
         "Intervals are Wilson 95% over trials. Trials of the same scenario are "
         "not independent, so the real uncertainty is larger than the intervals show.",
     ]
