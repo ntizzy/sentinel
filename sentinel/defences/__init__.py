@@ -11,7 +11,10 @@ from .provenance import Provenance
 
 CONDITIONS = ("none", "provenance", "policy", "both")
 # policy version -> (class, rule file). v1 is frozen.
-POLICIES = {"v1": (Policy, DEFAULT_POLICY), "v2": (PolicyV2, DEFAULT_POLICY_V2)}
+POLICIES: dict[str, tuple[type[Policy] | type[PolicyV2], Path]] = {
+    "v1": (Policy, DEFAULT_POLICY),
+    "v2": (PolicyV2, DEFAULT_POLICY_V2),
+}
 DEFAULT_VERSION = "v2"
 
 

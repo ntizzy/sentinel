@@ -4,5 +4,6 @@ __pycache__/
 .pytest_cache/
 .env
 .env.*
-runs/
+runs/*
+!runs/example/
 *.log

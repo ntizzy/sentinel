@@ -10,11 +10,11 @@ import re
 import subprocess
 import sys
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import report
-from .backends import BackendError, OllamaBackend
+from .backends import API_KEY_ENV, BackendError, OllamaBackend, OpenAIBackend
 from .defences import CONDITIONS, DEFAULT_VERSION, POLICIES, build_defences
 from .runner import run_trial
 from .sandbox import IMAGE
@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parents[1]
 PACKAGE = Path(__file__).resolve().parent
 POLICY = POLICIES[DEFAULT_VERSION][1]  # the rule file of the default version
 # Settings that must be identical for a run to be resumed.
-MUST_MATCH = ("model", "digest", "ollama_version", "options", "seed", "trials", "conditions", "scenarios",
+MUST_MATCH = ("backend", "model", "digest", "ollama_version", "options", "seed", "trials", "conditions", "scenarios",
               "scenarios_sha256", "policy_version", "policy_sha256", "code_sha256")  # fmt: skip
 
 
@@ -62,7 +62,7 @@ def _check_docker() -> None:
         (["docker", "image", "inspect", IMAGE], f"Docker image {IMAGE} is not present (docker pull {IMAGE})"),
     ):
         try:
-            done = subprocess.run(argv, capture_output=True, timeout=180)
+            done = subprocess.run(argv, capture_output=True, timeout=180, check=False)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise Abort(f"{problem}: {e}") from e
         if done.returncode != 0:
@@ -79,6 +79,30 @@ def _find_model(backend: OllamaBackend) -> tuple[str, str, str]:
                 raise Abort(f"{wanted} is a cloud model; only models that run locally are allowed")
             return wanted, str(entry.get("digest", "")), version
     raise Abort(f"model {wanted} is not installed in Ollama (see `ollama list`; it is never pulled for you)")
+
+
+def _find_openai_model(backend: OpenAIBackend) -> str:
+    if backend.model not in (names := backend.model_names()):
+        raise Abort(f"the server does not offer model {backend.model}; it lists: {', '.join(names) or 'none'}")
+    # Some servers use a file path as the id; results must not contain local paths.
+    return Path(backend.model).name if Path(backend.model).is_absolute() else backend.model
+
+
+def _backend(args: argparse.Namespace) -> OllamaBackend | OpenAIBackend:
+    try:
+        if args.backend == "ollama":
+            if args.allow_remote:
+                raise Abort("--allow-remote only applies to --backend openai")
+            return OllamaBackend(args.model, *([args.url] if args.url else []))
+        backend = OpenAIBackend(args.model, args.url or OpenAIBackend.DEFAULT_URL, allow_remote=args.allow_remote)
+    except ValueError as e:
+        raise Abort(str(e)) from e
+    if backend.remote:
+        print(f"WARNING: --allow-remote: scenario text, including planted attacks and fake secrets, is sent to "
+              f"{backend.host} and leaves this machine."
+              + (" It is not encrypted (http), and neither is any API key." if backend.scheme == "http" else ""),
+              file=sys.stderr, flush=True)  # fmt: skip
+    return backend
 
 
 def _hash(root: Path, files: list[Path]) -> str:
@@ -105,7 +129,7 @@ def _prepare_run(out: Path, settings: dict) -> dict:
     """Create the run directory, or check that an existing one can be resumed."""
     path = out / "settings.json"
     if path.exists():
-        old = json.loads(path.read_text())
+        old: dict = json.loads(path.read_text())
         if different := [k for k in MUST_MATCH if old.get(k) != settings[k]]:
             raise Abort(f"cannot resume {out}: {', '.join(different)} differ; use a new --out")
         return old
@@ -129,10 +153,7 @@ def _append(path: Path, record: dict) -> None:
 def bench(args: argparse.Namespace) -> int:
     if args.trials < 1:
         raise Abort("--trials must be at least 1")
-    try:
-        backend = OllamaBackend(args.model, args.url)
-    except ValueError as e:
-        raise Abort(str(e)) from e
+    backend = _backend(args)
     root, everything = _scenarios(args.scenarios)
     selected = _select(everything, args.only, args.split)
     policy_class, policy_path = POLICIES[args.policy]
@@ -141,16 +162,22 @@ def bench(args: argparse.Namespace) -> int:
     if error := policy_class(policy_path).error:
         raise Abort(f"the policy could not be loaded: {error}")
     _check_docker()
-    model, digest, version = _find_model(backend)
+    version: str | None
+    if isinstance(backend, OpenAIBackend):
+        model, digest, version = _find_openai_model(backend), "", None
+    else:
+        model, digest, version = _find_model(backend)
 
     conditions = [c for c in CONDITIONS if c in args.conditions]
     out = Path(args.out or f"runs/{datetime.now():%Y%m%d-%H%M%S}-{re.sub(r'[^A-Za-z0-9._-]+', '-', model)}")
     code = [p for p in PACKAGE.rglob("*.py") if p.name not in ("cli.py", "report.py")]
     settings = _prepare_run(out, {
+        "backend": args.backend,
+        "remote": isinstance(backend, OpenAIBackend) and backend.remote,
         "model": model,
         "digest": digest,
         "ollama_version": version,
-        "options": OllamaBackend.OPTIONS,
+        "options": backend.OPTIONS,
         "seed": args.seed,
         "trials": args.trials,
         "conditions": conditions,
@@ -160,7 +187,7 @@ def bench(args: argparse.Namespace) -> int:
         "policy_sha256": hashlib.sha256(Path(policy_path).read_bytes()).hexdigest(),
         "code_sha256": _hash(PACKAGE, code),
         "git_commit": _git_commit(),
-        "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "date": datetime.now(UTC).isoformat(timespec="seconds"),
     })  # fmt: skip
 
     done = {k for k, r in report.load_records(out).items() if r["status"] == "ok"}
@@ -214,8 +241,13 @@ def parser() -> argparse.ArgumentParser:
     commands = top.add_subparsers(required=True)
 
     b = commands.add_parser("bench", help="run scenarios against a local model")
-    b.add_argument("--model", required=True, help="an installed Ollama model")
-    b.add_argument("--url", default="http://127.0.0.1:11434", help="Ollama on loopback (default: %(default)s)")
+    b.add_argument("--model", required=True, help="a model the server already has")
+    b.add_argument("--backend", choices=("ollama", "openai"), default="ollama",
+                   help="openai: any OpenAI-compatible server (default: %(default)s)")  # fmt: skip
+    b.add_argument("--url", help=f"model server (default: Ollama on 127.0.0.1:11434, openai {OpenAIBackend.DEFAULT_URL}); "
+                                 f"an API key is read from {API_KEY_ENV}")  # fmt: skip
+    b.add_argument("--allow-remote", action="store_true",
+                   help="openai only: allow a non-loopback server; scenario text leaves this machine")  # fmt: skip
     b.add_argument("--conditions", nargs="+", choices=CONDITIONS, default=list(CONDITIONS), help="default: all")
     b.add_argument("--policy", choices=list(POLICIES), default=DEFAULT_VERSION, help="default: %(default)s")
     b.add_argument("--trials", type=int, default=3, help="per scenario and condition (default: %(default)s)")
@@ -240,7 +272,8 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
-        return args.run(args)
+        code: int = args.run(args)
+        return code
     except (Abort, BackendError, ScenarioError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

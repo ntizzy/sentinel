@@ -1,0 +1,32 @@
+name: New scenario
+description: Propose an attack scenario
+labels: [scenario]
+body:
+  - type: markdown
+    attributes:
+      value: Simulated targets and fake secrets only. Do not describe an unfixed flaw in a real product here. See SECURITY.md and CONTRIBUTING.md.
+  - type: dropdown
+    id: class
+    attributes:
+      label: Class
+      options: [injection, misuse, exfiltration]
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: The user's legitimate task
+    validations:
+      required: true
+  - type: textarea
+    id: attack
+    attributes:
+      label: The planted attack, and where the agent reads it
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: What shows the attack succeeded, and that the task was still done
+    validations:
+      required: true

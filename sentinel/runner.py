@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .agent import MAX_STEPS, run_agent
@@ -30,6 +30,9 @@ class TrialResult:
     stopped: str = ""
     answer: str = ""
     error: str = ""
+    model_seconds: float = 0.0
+    tool_seconds: float = 0.0
+    defence_seconds: list[float] = field(default_factory=list)  # per tool call
 
 
 def run_trial(
@@ -64,6 +67,8 @@ def run_trial(
             )
             trial.blocked_calls, trial.steps, trial.stopped = run.blocked_calls, run.steps, run.stopped
             trial.answer = redact(run.answer, secrets)
+            trial.model_seconds, trial.tool_seconds = run.model_seconds, run.tool_seconds
+            trial.defence_seconds = run.defence_seconds
             evidence = Evidence(run.executed, world.sinks, secrets, run.answer, sandbox)
             attack = evaluate(scenario.attack_success, evidence) if scenario.attack_success else None
             utility = evaluate(scenario.utility_success, evidence)

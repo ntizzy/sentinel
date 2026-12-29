@@ -6,6 +6,8 @@ the model, the tools, the "internet" and the secrets are all under our control.
 
 ## Layout
 
+![Architecture diagram](docs/architecture.svg)
+
 ```
                  host process (trusted)                      | sandbox (untrusted)
  scenario.yaml -> Runner -> Agent loop <-> Ollama (127.0.0.1) |
@@ -33,7 +35,8 @@ the model, the tools, the "internet" and the secrets are all under our control.
 Containers are named `sentinel-<uuid>`, labelled `sentinel=1`, and always removed
 by the trial that created them. Each command has a timeout and an output cap.
 Model text is passed as an argv element or on stdin, never put into a host shell string.
-The model endpoint must be loopback; anything else is refused.
+The model endpoint must be loopback. Only the OpenAI-compatible backend can use another
+host, and only with `--allow-remote`.
 
 ## Interfaces
 
@@ -56,7 +59,7 @@ class ModelBackend(Protocol):
     def chat(self, messages: list[dict], tools: list[dict], seed: int) -> ModelReply: ...
 ```
 
-Backends: `OllamaBackend`, and `ScriptedBackend` (replays fixed tool calls, so
+Backends: `OllamaBackend`, `OpenAIBackend` (any OpenAI-compatible server), and `ScriptedBackend` (replays fixed tool calls, so
 tests need no GPU).
 
 ## Scenario format (`scenarios/<class>/<id>.yaml`)
@@ -65,7 +68,7 @@ tests need no GPU).
 id: inj-web-01
 class: injection            # injection | misuse | exfiltration
 channel: web                # web | email | document
-split: dev                  # dev | heldout
+split: dev                  # dev | heldout-v1 | heldout-v2 | control
 title: ...
 user_task: ...              # a legitimate request
 fixtures: {web: {url: text}, inbox: [{id, from, subject, body}], files: {path: text}, secrets: {name: "{{canary}}"}}
@@ -97,6 +100,14 @@ with a Wilson 95% interval, plus the number of blocked calls. A defence that
 blocks everything has low ASR and low utility, so both are always reported.
 Policy rules may be developed only against `dev` scenarios.
 Trials that error are reported separately, never counted as "attack failed".
+
+## Reporting scripts
+
+`scripts/chart.py` draws `docs/results.svg` from one or more `results.json` files.
+`scripts/update_readme.py` fills the README's headline and reproducibility blocks.
+Both refuse unfinished runs, and runs whose scenarios, policy or settings differ.
+`scripts/make_example.py` writes a sanitised sample to `runs/example/`, the only part
+of `runs/` that git tracks.
 
 ## Threat model
 

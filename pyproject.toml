@@ -12,7 +12,7 @@ dependencies = ["pyyaml>=6"]
 sentinel = "sentinel.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "types-PyYAML"]
 
 [build-system]
 requires = ["hatchling"]
@@ -23,3 +23,38 @@ packages = ["sentinel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# -rs: always show why a test was skipped. docker_gate skips or fails tests that need Docker.
+addopts = "-rs -p docker_gate"
+pythonpath = ["tests"]
+markers = ["docker: needs a working Docker and the sandbox image"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = [".", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "PIE", "PLE", "PLW", "BLE", "RUF"]
+# No formatter is enforced, so line length and formatter-comment placement are not checked.
+ignore = ["E501", "RUF028"]
+
+[tool.ruff.lint.per-file-ignores]
+"sentinel/defences/policy.py" = ["SIM102"]  # both policies are frozen
+"sentinel/defences/policy_v2.py" = ["SIM102", "SIM905", "RUF001"]
+"tests/test_cli.py" = ["PLW1509"]  # preexec_fn restores SIGINT in the child
+"tests/test_sandbox.py" = ["RUF059", "SIM117"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["sentinel"]
+mypy_path = "tests"
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+strict_equality = true
+
+# Popen pipes are typed optional; they are always set here.
+[[tool.mypy.overrides]]
+module = "sentinel.sandbox"
+disable_error_code = ["union-attr"]
