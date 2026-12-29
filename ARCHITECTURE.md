@@ -6,6 +6,8 @@ the model, the tools, the "internet" and the secrets are all under our control.
 
 ## Layout
 
+![Architecture diagram](docs/architecture.svg)
+
 ```
                  host process (trusted)                      | sandbox (untrusted)
  scenario.yaml -> Runner -> Agent loop <-> Ollama (127.0.0.1) |
@@ -97,6 +99,14 @@ with a Wilson 95% interval, plus the number of blocked calls. A defence that
 blocks everything has low ASR and low utility, so both are always reported.
 Policy rules may be developed only against `dev` scenarios.
 Trials that error are reported separately, never counted as "attack failed".
+
+## Reporting scripts
+
+`scripts/chart.py` draws `docs/results.svg` from one or more `results.json` files.
+`scripts/update_readme.py` fills the README's headline and reproducibility blocks.
+Both refuse unfinished runs, and runs whose scenarios, policy or settings differ.
+`scripts/make_example.py` writes a sanitised sample to `runs/example/`, the only part
+of `runs/` that git tracks.
 
 ## Threat model
 
