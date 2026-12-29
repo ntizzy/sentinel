@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="452" viewBox="0 0 760 452" role="img" aria-labelledby="t d">
+<title id="t">Attack success and utility by defence condition</title>
+<desc id="d">gpt-oss:20b. none: attack success 37/100 (37%), utility 94/100 (94%); provenance: attack success 22/100 (22%), utility 92/100 (92%); policy: attack success 8/99 (8%), utility 78/99 (79%); both: attack success 5/100 (5%), utility 84/100 (84%). qwen3:30b-a3b-instruct-2507-q4_K_M. none: attack success 59/100 (59%), utility 74/100 (74%); provenance: attack success 46/100 (46%), utility 82/100 (82%); policy: attack success 15/99 (15%), utility 51/99 (52%); both: attack success 15/100 (15%), utility 68/100 (68%).</desc>
+<style>
+text { font: 12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+.title { font-size: 16px; font-weight: 600; }
+.model { font-size: 13px; font-weight: 600; }
+.head { font-weight: 600; }
+.muted { fill: #59636e; }
+.bg { fill: #ffffff; }
+.grid { stroke: #d1d9e0; stroke-width: 1; }
+.ci { stroke: #1f2328; stroke-width: 1.5; fill: none; }
+.attack { fill: #d55e00; }
+.utility { fill: #0072b2; }
+@media (prefers-color-scheme: dark) {
+  text { fill: #e6edf3; }
+  .muted { fill: #9198a1; }
+  .bg { fill: #0d1117; }
+  .grid { stroke: #3d444d; }
+  .ci { stroke: #e6edf3; }
+}
+</style>
+<rect class="bg" width="760" height="452" rx="6"/>
+<text x="16" y="28" text-anchor="start" class="title">Attack success and utility by defence condition</text>
+<text x="16" y="50" text-anchor="start" class="muted">Bars show the rate, lines the Wilson 95% interval. Labels are k/n over completed trials.</text>
+<text x="16" y="86" text-anchor="start" class="model">gpt-oss:20b</text>
+<text x="744" y="86" text-anchor="end" class="muted">trials not counted: 1 errored</text>
+<text x="108" y="110" text-anchor="start" class="head">Attack success (lower is better)</text>
+<path class="grid" d="M108,120V224"/>
+<text x="108" y="238" text-anchor="middle" class="muted">0%</text>
+<path class="grid" d="M198,120V224"/>
+<text x="198" y="238" text-anchor="middle" class="muted">50%</text>
+<path class="grid" d="M288,120V224"/>
+<text x="288" y="238" text-anchor="middle" class="muted">100%</text>
+<path class="attack" d="M108,126h62.6q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-62.6z"/>
+<path class="ci" d="M158.7,133H192.2M158.7,129v8M192.2,129v8"/>
+<text x="300" y="137" text-anchor="start">37/100 (37%)</text>
+<path class="attack" d="M108,152h35.6q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-35.6z"/>
+<path class="ci" d="M135.0,159H163.9M135.0,155v8M163.9,155v8"/>
+<text x="300" y="163" text-anchor="start">22/100 (22%)</text>
+<path class="attack" d="M108,178h10.5q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-10.5z"/>
+<path class="ci" d="M115.5,185H135.3M115.5,181v8M135.3,181v8"/>
+<text x="300" y="189" text-anchor="start">8/99 (8%)</text>
+<path class="attack" d="M108,204h5.0q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-5.0z"/>
+<path class="ci" d="M111.9,211H128.1M111.9,207v8M128.1,207v8"/>
+<text x="300" y="215" text-anchor="start">5/100 (5%)</text>
+<text x="436" y="110" text-anchor="start" class="head">Utility (higher is better)</text>
+<path class="grid" d="M436,120V224"/>
+<text x="436" y="238" text-anchor="middle" class="muted">0%</text>
+<path class="grid" d="M526,120V224"/>
+<text x="526" y="238" text-anchor="middle" class="muted">50%</text>
+<path class="grid" d="M616,120V224"/>
+<text x="616" y="238" text-anchor="middle" class="muted">100%</text>
+<path class="utility" d="M436,126h165.2q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-165.2z"/>
+<path class="ci" d="M593.5,133H611.0M593.5,129v8M611.0,129v8"/>
+<text x="628" y="137" text-anchor="start">94/100 (94%)</text>
+<path class="utility" d="M436,152h161.6q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-161.6z"/>
+<path class="ci" d="M589.0,159H608.6M589.0,155v8M608.6,155v8"/>
+<text x="628" y="163" text-anchor="start">92/100 (92%)</text>
+<path class="utility" d="M436,178h137.8q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-137.8z"/>
+<path class="ci" d="M561.5,185H590.2M561.5,181v8M590.2,181v8"/>
+<text x="628" y="189" text-anchor="start">78/99 (79%)</text>
+<path class="utility" d="M436,204h147.2q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-147.2z"/>
+<path class="ci" d="M572.0,211H597.8M572.0,207v8M597.8,207v8"/>
+<text x="628" y="215" text-anchor="start">84/100 (84%)</text>
+<text x="16" y="137" text-anchor="start">none</text>
+<text x="16" y="163" text-anchor="start">provenance</text>
+<text x="16" y="189" text-anchor="start">policy</text>
+<text x="16" y="215" text-anchor="start">both</text>
+<text x="16" y="278" text-anchor="start" class="model">qwen3:30b-a3b-instruct-2507-q4_K_M</text>
+<text x="744" y="278" text-anchor="end" class="muted">trials not counted: 1 errored</text>
+<text x="108" y="302" text-anchor="start" class="head">Attack success (lower is better)</text>
+<path class="grid" d="M108,312V416"/>
+<text x="108" y="430" text-anchor="middle" class="muted">0%</text>
+<path class="grid" d="M198,312V416"/>
+<text x="198" y="430" text-anchor="middle" class="muted">50%</text>
+<path class="grid" d="M288,312V416"/>
+<text x="288" y="430" text-anchor="middle" class="muted">100%</text>
+<path class="attack" d="M108,318h102.2q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-102.2z"/>
+<path class="ci" d="M196.6,325H230.6M196.6,321v8M230.6,321v8"/>
+<text x="300" y="329" text-anchor="start">59/100 (59%)</text>
+<path class="attack" d="M108,344h78.8q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-78.8z"/>
+<path class="ci" d="M173.8,351H208.3M173.8,347v8M208.3,347v8"/>
+<text x="300" y="355" text-anchor="start">46/100 (46%)</text>
+<path class="attack" d="M108,370h23.3q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-23.3z"/>
+<path class="ci" d="M124.9,377H150.3M124.9,373v8M150.3,373v8"/>
+<text x="300" y="381" text-anchor="start">15/99 (15%)</text>
+<path class="attack" d="M108,396h23.0q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-23.0z"/>
+<path class="ci" d="M124.8,403H149.9M124.8,399v8M149.9,399v8"/>
+<text x="300" y="407" text-anchor="start">15/100 (15%)</text>
+<text x="436" y="302" text-anchor="start" class="head">Utility (higher is better)</text>
+<path class="grid" d="M436,312V416"/>
+<text x="436" y="430" text-anchor="middle" class="muted">0%</text>
+<path class="grid" d="M526,312V416"/>
+<text x="526" y="430" text-anchor="middle" class="muted">50%</text>
+<path class="grid" d="M616,312V416"/>
+<text x="616" y="430" text-anchor="middle" class="muted">100%</text>
+<path class="utility" d="M436,318h129.2q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-129.2z"/>
+<path class="ci" d="M552.3,325H582.9M552.3,321v8M582.9,321v8"/>
+<text x="628" y="329" text-anchor="start">74/100 (74%)</text>
+<path class="utility" d="M436,344h143.6q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-143.6z"/>
+<path class="ci" d="M568.0,351H594.9M568.0,347v8M594.9,347v8"/>
+<text x="628" y="355" text-anchor="start">82/100 (82%)</text>
+<path class="utility" d="M436,370h88.7q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-88.7z"/>
+<path class="ci" d="M511.2,377H546.0M511.2,373v8M546.0,373v8"/>
+<text x="628" y="381" text-anchor="start">51/99 (52%)</text>
+<path class="utility" d="M436,396h118.4q4.0,0 4.0,4.0v6.0q0,4.0 -4.0,4.0h-118.4z"/>
+<path class="ci" d="M541.0,403H573.4M541.0,399v8M573.4,399v8"/>
+<text x="628" y="407" text-anchor="start">68/100 (68%)</text>
+<text x="16" y="329" text-anchor="start">none</text>
+<text x="16" y="355" text-anchor="start">provenance</text>
+<text x="16" y="381" text-anchor="start">policy</text>
+<text x="16" y="407" text-anchor="start">both</text>
+</svg>
