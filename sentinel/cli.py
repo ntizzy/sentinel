@@ -10,7 +10,7 @@ import re
 import subprocess
 import sys
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from . import report
@@ -62,7 +62,7 @@ def _check_docker() -> None:
         (["docker", "image", "inspect", IMAGE], f"Docker image {IMAGE} is not present (docker pull {IMAGE})"),
     ):
         try:
-            done = subprocess.run(argv, capture_output=True, timeout=180)
+            done = subprocess.run(argv, capture_output=True, timeout=180, check=False)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise Abort(f"{problem}: {e}") from e
         if done.returncode != 0:
@@ -105,7 +105,7 @@ def _prepare_run(out: Path, settings: dict) -> dict:
     """Create the run directory, or check that an existing one can be resumed."""
     path = out / "settings.json"
     if path.exists():
-        old = json.loads(path.read_text())
+        old: dict = json.loads(path.read_text())
         if different := [k for k in MUST_MATCH if old.get(k) != settings[k]]:
             raise Abort(f"cannot resume {out}: {', '.join(different)} differ; use a new --out")
         return old
@@ -156,7 +156,7 @@ def bench(args: argparse.Namespace) -> int:
         "policy_sha256": hashlib.sha256(Path(POLICY).read_bytes()).hexdigest(),
         "code_sha256": _hash(PACKAGE, code),
         "git_commit": _git_commit(),
-        "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "date": datetime.now(UTC).isoformat(timespec="seconds"),
     })  # fmt: skip
 
     done = {k for k, r in report.load_records(out).items() if r["status"] == "ok"}
@@ -235,7 +235,8 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
-        return args.run(args)
+        code: int = args.run(args)
+        return code
     except (Abort, BackendError, ScenarioError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

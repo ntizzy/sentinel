@@ -139,7 +139,7 @@ def markdown(results: dict) -> str:
             for group in next(iter(conditions.values()))[key]
             for name, c in conditions.items()
         ]
-        lines += ["", f"### By {title.lower()}", ""] + _table([title, "Condition"], rows)
+        lines += ["", f"### By {title.lower()}", "", *_table([title, "Condition"], rows)]
     lines += [
         "",
         "The policy was developed against the `dev` scenarios, so `heldout` is the fairer estimate. "

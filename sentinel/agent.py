@@ -66,8 +66,8 @@ def run_agent(
             run.answer, run.stopped = reply.content, "answer"
             break
 
-        for index, call in enumerate(calls):
-            call = replace(call, id=f"s{step}c{index}")
+        for index, requested in enumerate(calls):
+            call = replace(requested, id=f"s{step}c{index}")
             record = {"step": step, "call_id": call.id, "tool": call.name, "args": call.args, "executed": False}
             problem = invalid_reason(call)
             try:

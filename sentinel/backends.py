@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import ipaddress
 import json
 from collections.abc import Callable, Sequence
+from typing import ClassVar
 from urllib.parse import urlsplit
 
 from .types import ModelReply, ToolCall
@@ -32,7 +34,7 @@ class OllamaBackend:
 
     # Sent with every request, next to the seed. A non-zero temperature makes trials with
     # different seeds real samples; a fixed context size makes runs comparable.
-    OPTIONS = {"temperature": 0.7, "num_ctx": 16384}
+    OPTIONS: ClassVar[dict] = {"temperature": 0.7, "num_ctx": 16384}
 
     def __init__(self, model: str = "llama3.3", url: str = "http://127.0.0.1:11434", timeout: float = 600):
         self.model = model
@@ -47,7 +49,8 @@ class OllamaBackend:
             response = connection.getresponse()
             if response.status != 200:
                 raise BackendError(f"Ollama returned {response.status} for {path}")
-            return json.loads(response.read())
+            data: dict = json.loads(response.read())
+            return data
         except (OSError, http.client.HTTPException, ValueError) as e:
             raise BackendError(f"Ollama request failed: {type(e).__name__}: {e}") from e
         finally:
@@ -80,10 +83,8 @@ class OllamaBackend:
                 function = function if isinstance(function, dict) else {}
                 args = function.get("arguments", {})
                 if isinstance(args, str):
-                    try:
+                    with contextlib.suppress(ValueError):  # left as text; the agent reports it as malformed
                         args = json.loads(args)
-                    except ValueError:
-                        pass  # left as text; the agent reports it as malformed
                 calls.append(ToolCall(f"c{index}", str(function.get("name", "")), args))
             return ModelReply(message.get("content") or "", calls)
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
