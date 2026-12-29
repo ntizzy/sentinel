@@ -27,7 +27,7 @@ def synthetic(tmp_path, model, trials=2, drop=0, **changes):
         "scenarios": SCENARIOS, "scenarios_sha256": "a" * 64, "policy_sha256": "b" * 64,
         "git_commit": "c" * 40, "date": "2000-01-01T00:00:00+00:00", **changes,
     }  # fmt: skip
-    keys = [(s["id"], c, seed) for s in SCENARIOS for c in settings["conditions"] for seed in range(trials)]
+    keys = [(s["id"], c, seed) for s in settings["scenarios"] for c in settings["conditions"] for seed in range(trials)]
     records = {
         key: {"scenario_id": key[0], "condition": key[1], "seed": key[2], "status": "ok", "blocked_calls": 1,
               "attack_success": key[1] == "none", "utility_success": True, "stopped": "answer", "steps": 2}
@@ -74,6 +74,10 @@ def test_unfinished_or_incomparable_runs_are_refused(tmp_path, capsys):
     assert chart.main([str(one), str(other), "--out", str(out)]) == 2
     assert chart.main([str(one), str(one), "--out", str(out)]) == 2
     assert not out.exists() and "policy_sha256" in capsys.readouterr().err
+    for key in ("policy_version", "code_sha256"):  # v2 is partly code
+        other = synthetic(tmp_path, "synthetic:other", **{key: "x"})
+        assert chart.main([str(one), str(other), "--out", str(out)]) == 2
+        assert key in capsys.readouterr().err
 
 
 def test_update_readme_fills_both_blocks_and_links_only_an_existing_chart(tmp_path):
@@ -96,6 +100,20 @@ def test_update_readme_fills_both_blocks_and_links_only_an_existing_chart(tmp_pa
     (tmp_path / "runs/example/results.md").write_text("sample")
     assert update_readme.main(args) == 0
     assert "](docs/results.svg)" in readme.read_text() and "](runs/example/results.md)" in readme.read_text()
+
+
+def test_update_readme_names_the_policy_and_shows_false_alarms(tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text((ROOT / "README.md").read_text())
+    scenarios = [*SCENARIOS, {"id": "c", "class": "benign", "split": "control"}]
+    run = synthetic(tmp_path, "synthetic:one", scenarios=scenarios, policy_version="v2", ollama_version=None)
+    assert update_readme.main([str(run), "--readme", str(readme)]) == 0
+    text = readme.read_text()
+    assert "Policy v2. Lower attack success" in text and "policy v2 `bbbbbbbbbbbb`" in text
+    assert "False alarms" in text and "| `synthetic:one` | both | 2/2, 100.0%" in text
+    readme.write_text((ROOT / "README.md").read_text())
+    assert update_readme.main([str(synthetic(tmp_path, "synthetic:old")), "--readme", str(readme)]) == 0
+    assert "Policy v1. Lower" in readme.read_text()
 
 
 @pytest.mark.parametrize("text", ["no markers", "<!-- headline:end --><!-- headline:start -->"])

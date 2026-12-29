@@ -7,7 +7,8 @@ from pathlib import Path
 
 CONDITIONS = ("none", "provenance", "policy", "both")
 # Settings that must agree before two runs may be shown side by side.
-SAME = ("scenarios_sha256", "policy_sha256", "options", "seed", "trials", "conditions", "scenarios")
+# policy v2 is partly code, so equal rule files do not mean equal policies.
+SAME = ("scenarios_sha256", "policy_version", "policy_sha256", "code_sha256", "options", "seed", "trials", "conditions", "scenarios")
 
 
 class BadResults(ValueError):

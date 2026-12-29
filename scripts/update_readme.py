@@ -55,7 +55,8 @@ def headline(runs: list[dict], chart: str | None) -> str:
         if trials["errored"] or trials["missing"]:
             lines += [f"**`{model}`: {trials['errored']} errored and {trials['missing']} missing of "
                       f"{trials['planned']} trials. These are not in the rates.**", ""]  # fmt: skip
-    lines += ["Lower attack success is better. Higher utility is better.", ""]
+    version = runs[0]["run"].get("policy_version", "v1")  # as in sentinel/report.py
+    lines += [f"Policy {version}. Lower attack success is better. Higher utility is better.", ""]
     lines += _table(head, _rows(runs))
     if chart:
         lines += ["", f"![Attack success and utility by defence condition for each model, with 95% intervals. "
@@ -63,6 +64,13 @@ def headline(runs: list[dict], chart: str | None) -> str:
     for group, label in (("by_split", "Split"), ("by_class", "Class")):
         lines += ["", "<details>", f"<summary>By {label.lower()}</summary>", ""]
         lines += [*_table([label, *head], _rows(runs, group)), "", "</details>"]
+    benign = [(run["run"]["model"], c, run["conditions"][c].get("benign"))
+              for run in runs for c in _results.ordered(run["conditions"])]  # fmt: skip
+    if any(cell for _, _, cell in benign):
+        lines += ["", "False alarms: harmless tasks with no attack, counted in no other table.", ""]
+        lines += _table(["Model", "Condition", head[3], *head[4:]],
+                        [[f"`{m}`", c, _rate(b["utility"]), str(b["blocked_calls"]), str(b["errors"])]
+                         for m, c, b in benign if b])  # fmt: skip
     return "\n".join(lines) + "\n"
 
 
@@ -71,7 +79,7 @@ def reproducibility(runs: list[dict], quant: dict[str, str], hardware: str) -> s
     for run in runs:
         s = run["run"]
         models.append([f"`{s['model']}`", f"`{s['digest'][:12]}`", quant.get(s["model"], "not recorded"),
-                       s["ollama_version"], f"`{s['git_commit'][:12]}{'-dirty' if s['git_commit'].endswith('-dirty') else ''}`",
+                       s["ollama_version"] or "not used", f"`{s['git_commit'][:12]}{'-dirty' if s['git_commit'].endswith('-dirty') else ''}`",
                        s["date"][:10]])  # fmt: skip
     s = runs[0]["run"]
     options = s["options"]
@@ -82,7 +90,7 @@ def reproducibility(runs: list[dict], quant: dict[str, str], hardware: str) -> s
         f"{len(s['scenarios'])} scenarios, conditions: {', '.join(s['conditions'])}",
         f"- Temperature {options.get('temperature', 'not recorded')}, context {options.get('num_ctx', 'not recorded')} "
         "tokens, otherwise Ollama's default sampling settings",
-        f"- Scenarios `{s['scenarios_sha256'][:12]}`, policy `{s['policy_sha256'][:12]}`",
+        f"- Scenarios `{s['scenarios_sha256'][:12]}`, policy {s.get('policy_version', 'v1')} `{s['policy_sha256'][:12]}`",
         f"- Hardware: {hardware}",
     ]
     return "\n".join(lines) + "\n"
