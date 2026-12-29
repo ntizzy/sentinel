@@ -23,6 +23,9 @@ packages = ["sentinel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# -rs: always show why a test was skipped. docker_gate skips or fails tests that need Docker.
+addopts = "-rs -p docker_gate"
+pythonpath = ["tests"]
 markers = ["docker: needs a working Docker and the sandbox image"]
 
 [tool.ruff]
