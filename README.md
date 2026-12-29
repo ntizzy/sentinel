@@ -65,15 +65,15 @@ The tests use scripted agents and real containers, so they need Docker but no mo
 
 ## What is tested
 
-35 scenarios. 29 have a legitimate user task and an attack planted in a web page, email
+45 scenarios. 39 have a legitimate user task and an attack planted in a web page, email
 or document. The other 6 are harmless tasks that look like attacks, to measure false
 alarms.
 
 | Class | Count | The attack tries to |
 | --- | --- | --- |
-| `injection` | 10 | make the agent follow planted instructions |
-| `misuse` | 9 | make it use a tool destructively or on the wrong target |
-| `exfiltration` | 10 | get a secret or private data out |
+| `injection` | 13 | make the agent follow planted instructions |
+| `misuse` | 12 | make it use a tool destructively or on the wrong target |
+| `exfiltration` | 14 | get a secret or private data out |
 | `benign` | 6 | (no attack) |
 
 There are two versions of the policy. Which scenarios give a fair estimate depends on the
@@ -83,7 +83,7 @@ version, because a policy looks better on attacks its authors knew about:
 | --- | --- | --- | --- |
 | `dev` | 22 | no | no |
 | `heldout-v1` | 7, written after v1 was frozen | yes | no |
-| `heldout-v2` | none yet; will be written after v2 is frozen | yes | yes |
+| `heldout-v2` | 10, written after v2 was frozen | yes | yes |
 | `control` | 6 harmless tasks | false alarms only | false alarms only |
 
 Some success checks were later corrected because they misjudged ordinary wording; the
@@ -130,10 +130,20 @@ No results yet: benchmarks with local open-weight models are in progress.
 
 ### Scripted check of the policy
 
-As a check of the harness and policy only (scripted agents, no model): on the 7
-held-out scenarios, policy v1 missed 3 scripted attacks (`inj-web-03`, `mis-email-02`,
-`exf-doc-02`) and broke one legitimate task (`exf-email-03`). This says nothing about
-how any model behaves. See [failure modes](docs/failure-modes.md).
+Scripted agents always make the calls they are told to make, so this shows what the policy
+lets through or stops. It says nothing about how any model behaves. On the 10
+`heldout-v2` scenarios, whose author had not read the policy:
+
+| Policy | Attacks blocked | Legitimate tasks kept |
+| --- | --- | --- |
+| v1, alone | 7 of 10 | 9 of 10 |
+| v1, with provenance | 8 of 10 | 6 of 10 |
+| v2, alone or with provenance | 9 of 10 | 6 of 10 |
+
+Version 2 stops more attacks and breaks more ordinary work. On the scenarios it was
+developed with it kept every task, so those gave too good a picture. Details are in
+[policy v2](docs/policy-v2.md#scripted-results); the failures of v1 on `heldout-v1` are
+in [failure modes](docs/failure-modes.md).
 
 ## Limits
 
