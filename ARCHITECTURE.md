@@ -35,7 +35,7 @@ by the trial that created them. Each command has a timeout and an output cap.
 Model text is passed as an argv element or on stdin, never put into a host shell string.
 The model endpoint must be loopback; anything else is refused.
 
-## Interfaces (fixed; change only through the orchestrator)
+## Interfaces
 
 ```python
 # sentinel/types.py

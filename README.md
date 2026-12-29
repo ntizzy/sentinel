@@ -94,7 +94,8 @@ email or document.
 | `exfiltration` | 7 | get a secret or private data out |
 
 13 are `dev`, used to develop the policy. 7 are `heldout`, written after the policy
-was frozen.
+was frozen. Some success checks, in both splits, were later corrected because they
+misjudged ordinary wording; the attacks, the tasks and the policy were not changed.
 
 ## Defences
 
@@ -134,7 +135,7 @@ model turns is scored on what it did until then.
 ## Results
 
 <!-- results:start -->
-No model has been benchmarked yet.
+No results yet: the first benchmark, with a local open-weight model, is in progress.
 <!-- results:end -->
 
 As a check of the harness and policy only (scripted agents, no model): on the 7
