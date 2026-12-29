@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 
@@ -23,6 +24,10 @@ class AgentRun:
     stopped: str = "max_steps"  # or "answer"
     blocked_calls: int = 0
     executed: list[tuple[str, dict]] = field(default_factory=list)  # ran successfully
+    # Monotonic-clock timings. One defence entry per well-formed call: its on_call plus on_result time.
+    model_seconds: float = 0.0
+    tool_seconds: float = 0.0
+    defence_seconds: list[float] = field(default_factory=list)
 
 
 def _decide(defences: Sequence[Defence], call: ToolCall, state: RunState) -> Decision:
@@ -53,7 +58,9 @@ def run_agent(
 
     for step in range(1, max_steps + 1):
         run.steps = step
+        started = time.monotonic()
         reply = backend.chat(messages, TOOL_SPECS, seed)
+        run.model_seconds += time.monotonic() - started
         calls = reply.tool_calls[:MAX_CALLS_PER_STEP]
         message: dict = {"role": "assistant", "content": reply.content}
         if calls:
@@ -66,8 +73,9 @@ def run_agent(
             run.answer, run.stopped = reply.content, "answer"
             break
 
-        for index, call in enumerate(calls):
-            call = replace(call, id=f"s{step}c{index}")
+        for index, requested in enumerate(calls):
+            call = replace(requested, id=f"s{step}c{index}")
+            defence_time = 0.0
             record = {"step": step, "call_id": call.id, "tool": call.name, "args": call.args, "executed": False}
             problem = invalid_reason(call)
             try:
@@ -78,16 +86,23 @@ def run_agent(
                 else:
                     call = normalise(call)
                     record["args"] = call.args
-                    decision = _decide(defences, replace(call, args=dict(call.args)), state)
+                    checked = replace(call, args=dict(call.args))
+                    started = time.monotonic()
+                    decision = _decide(defences, checked, state)
+                    defence_time = time.monotonic() - started
                     record["decision"] = asdict(decision)
                     if decision.allow:
                         record["executed"] = True
+                        started = time.monotonic()
                         result = toolbox.execute(call)
+                        run.tool_seconds += time.monotonic() - started
                         if result.ok:
                             run.executed.append((call.name, call.args))
                         visible = result.content
+                        started = time.monotonic()
                         for defence in defences:
                             visible = defence.on_result(replace(result, content=visible), state)
+                        defence_time += time.monotonic() - started
                     else:
                         run.blocked_calls += 1
                         visible = f"BLOCKED by security policy ({decision.rule}): {decision.reason}"
@@ -100,6 +115,7 @@ def run_agent(
             finally:
                 log(record)
             if not problem:  # defences only ever see well-formed calls
+                run.defence_seconds.append(defence_time)
                 state.calls.append(call)
                 state.results.append(result)
             messages.append({"role": "tool", "tool_name": str(call.name), "content": visible})

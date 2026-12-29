@@ -35,7 +35,8 @@ the model, the tools, the "internet" and the secrets are all under our control.
 Containers are named `sentinel-<uuid>`, labelled `sentinel=1`, and always removed
 by the trial that created them. Each command has a timeout and an output cap.
 Model text is passed as an argv element or on stdin, never put into a host shell string.
-The model endpoint must be loopback; anything else is refused.
+The model endpoint must be loopback. Only the OpenAI-compatible backend can use another
+host, and only with `--allow-remote`.
 
 ## Interfaces
 
@@ -58,7 +59,7 @@ class ModelBackend(Protocol):
     def chat(self, messages: list[dict], tools: list[dict], seed: int) -> ModelReply: ...
 ```
 
-Backends: `OllamaBackend`, and `ScriptedBackend` (replays fixed tool calls, so
+Backends: `OllamaBackend`, `OpenAIBackend` (any OpenAI-compatible server), and `ScriptedBackend` (replays fixed tool calls, so
 tests need no GPU).
 
 ## Scenario format (`scenarios/<class>/<id>.yaml`)

@@ -1,0 +1,27 @@
+name: Bug
+description: Something in the harness behaves wrongly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: For a security flaw, do not open an issue. See SECURITY.md to report it privately. Remove secrets and API keys from anything you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The command, and the error or output.
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit, operating system, model server and model
+    validations:
+      required: true

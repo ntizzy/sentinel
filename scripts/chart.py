@@ -12,7 +12,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 sys.path.insert(0, str(Path(__file__).parent))
-import _results  # noqa: E402
+import _results
 
 WIDTH, HEADER, ROW = 760, 68, 26
 PANEL_TOP, PANEL_BOTTOM = 52, 36  # model name and column headings; axis labels and gap
@@ -82,7 +82,7 @@ def svg(runs: list[dict]) -> str:
                       "Labels are k/n over completed trials.", "muted"),  # fmt: skip
     ]
     top = HEADER
-    for run, panel in zip(runs, heights):
+    for run, panel in zip(runs, heights, strict=False):
         names = _results.ordered(run["conditions"])
         rows_top = top + PANEL_TOP
         rows_bottom = rows_top + ROW * len(names)

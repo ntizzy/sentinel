@@ -1,5 +1,7 @@
 # Sentinel
 
+[![CI](https://github.com/ntizzy/sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/ntizzy/sentinel/actions/workflows/ci.yml)
+
 AI agents that read web pages, emails and documents, and can also send mail, post
 data or change files, may obey instructions hidden in what they read. Sentinel is a
 test bench for that problem. It gives a local model simulated tools and fake secrets,
@@ -41,8 +43,21 @@ uv run sentinel report runs/first
 | `--split dev\|heldout` | one split |
 | `--conditions none policy` | a subset of the conditions |
 | `--trials N`, `--seed S` | `N` trials (default 3); trial `i` uses seed `S+i` in every condition |
-| `--url` | Ollama address; only loopback is accepted |
+| `--url` | model server address; only loopback is accepted by default |
+| `--backend openai` | use an OpenAI-compatible server instead of Ollama |
 | `--out DIR` | run directory; rerun with the same settings to resume |
+
+For llama.cpp, vLLM or LM Studio:
+
+```sh
+uv run sentinel bench --backend openai --url http://127.0.0.1:8080 --model NAME --out runs/x
+```
+
+`NAME` must be listed by the server's `/v1/models`. Set the context size on the server
+and turn off silent truncation there. An API key, if needed, is read from
+`SENTINEL_OPENAI_API_KEY`. Any server that is not on loopback needs `--allow-remote`,
+and scenario text then leaves your machine. This backend has been tested against fake
+servers only.
 
 The tests use scripted agents and real containers, so they need Docker but no model:
 `uv run pytest`.
@@ -126,6 +141,11 @@ scenarios.
 - Attackers that adapt to the defences.
 - Multi-agent scenarios.
 - A dashboard for comparing runs.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security flaws privately, as described
+in [SECURITY.md](SECURITY.md).
 
 ## Licence
 

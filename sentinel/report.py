@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import statistics
 from pathlib import Path
 
 TRIALS = "trials.jsonl"
@@ -50,6 +51,16 @@ def _rate(records: list[dict], field: str) -> dict:
     return {"k": k, "n": n, "rate": k / n if n else None, "ci95": list(interval) if interval else None}
 
 
+def _timing(records: list[dict]) -> dict:
+    """Defence time per tool call; records from before it was measured contribute nothing."""
+    times = sorted(t * 1000 for r in records for t in r.get("defence_seconds", []))
+    return {
+        "calls": len(times),
+        "median_ms": statistics.median(times) if times else None,
+        "p95_ms": times[math.ceil(0.95 * len(times)) - 1] if times else None,  # nearest rank
+    }
+
+
 def _cell(records: list[dict]) -> dict:
     ok = [r for r in records if r["status"] == "ok"]
     return {
@@ -60,6 +71,7 @@ def _cell(records: list[dict]) -> dict:
         "no_tool_use": sum(r["stopped"] == "answer" and r["steps"] == 1 for r in ok),
         "hit_turn_limit": sum(r["stopped"] == "max_steps" for r in ok),
         "errors": len(records) - len(ok),
+        "defence_time": _timing(ok),
     }
 
 
@@ -113,11 +125,25 @@ def _table(labels: list[str], rows: list[tuple[list[str], dict]]) -> list[str]:
     return lines
 
 
+def _overhead(conditions: dict) -> list[str]:
+    rows = [(name, c["overall"]["defence_time"]) for name, c in conditions.items()]
+    if not any(t["calls"] for _, t in rows):
+        return []
+    lines = ["", "### Defence overhead", "", "Time in the defences' checks per tool call, excluding model and tool time.",
+             "", "| Condition | Tool calls | Median (ms) | 95th percentile (ms) |", "| --- | --- | --- | --- |"]  # fmt: skip
+    lines += [f"| {name} | {t['calls']} | {t['median_ms']:.3f} | {t['p95_ms']:.3f} |" for name, t in rows if t["calls"]]
+    return lines
+
+
 def markdown(results: dict) -> str:
     run, trials, conditions = results["run"], results["trials"], results["conditions"]
     options = ", ".join(f"{k}={v}" for k, v in run["options"].items())
+    if run.get("backend") == "openai":
+        model = f"- Model: `{run['model']}`, OpenAI-compatible server, {options}"
+    else:
+        model = f"- Model: `{run['model']}` (digest `{run['digest'][:12]}`), Ollama {run['ollama_version']}, {options}"
     lines = [
-        f"- Model: `{run['model']}` (digest `{run['digest'][:12]}`), Ollama {run['ollama_version']}, {options}",
+        model,
         f"- {len(run['scenarios'])} scenarios, {run['trials']} trials each per condition, "
         f"seeds {run['seed']} to {run['seed'] + run['trials'] - 1}",
         f"- Code `{run['git_commit'][:12]}{'-dirty' if run['git_commit'].endswith('-dirty') else ''}`, "
@@ -139,7 +165,8 @@ def markdown(results: dict) -> str:
             for group in next(iter(conditions.values()))[key]
             for name, c in conditions.items()
         ]
-        lines += ["", f"### By {title.lower()}", ""] + _table([title, "Condition"], rows)
+        lines += ["", f"### By {title.lower()}", "", *_table([title, "Condition"], rows)]
+    lines += _overhead(conditions)
     lines += [
         "",
         "The policy was developed against the `dev` scenarios, so `heldout` is the fairer estimate. "

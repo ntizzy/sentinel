@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +38,7 @@ class AuditLog:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def write(self, record: dict, secrets: dict[str, str]) -> None:
-        record = {"ts": datetime.now(timezone.utc).isoformat(), **redact(record, secrets)}
+        record = {"ts": datetime.now(UTC).isoformat(), **redact(record, secrets)}
         line = (json.dumps(record) + "\n").encode()
         fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         with os.fdopen(fd, "ab") as f:
