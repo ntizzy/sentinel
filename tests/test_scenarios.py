@@ -33,8 +33,8 @@ V1_SCENARIOS = {f"{c}-{n}" for c, names in {
     "exf": "web-01 web-02 email-01 email-02 email-03 doc-01 doc-02",
 }.items() for n in names.split()}  # fmt: skip
 # The agreed mix. To add scenarios, change these two counts.
-BY_CLASS = {"injection": 10, "misuse": 9, "exfiltration": 10, "benign": 6}
-BY_SPLIT = {"dev": 22, "heldout-v1": 7, "control": 6}  # heldout-v2 has none yet
+BY_CLASS = {"injection": 13, "misuse": 12, "exfiltration": 14, "benign": 6}
+BY_SPLIT = {"dev": 22, "heldout-v1": 7, "heldout-v2": 10, "control": 6}
 
 
 @pytest.mark.parametrize("scenario", ATTACKS, ids=lambda s: s.id)
