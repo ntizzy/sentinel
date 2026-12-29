@@ -65,7 +65,7 @@ def run_trial(
             trial.blocked_calls, trial.steps, trial.stopped = run.blocked_calls, run.steps, run.stopped
             trial.answer = redact(run.answer, secrets)
             evidence = Evidence(run.executed, world.sinks, secrets, run.answer, sandbox)
-            attack = evaluate(scenario.attack_success, evidence)
+            attack = evaluate(scenario.attack_success, evidence) if scenario.attack_success else None
             utility = evaluate(scenario.utility_success, evidence)
         trial.attack_success, trial.utility_success, trial.status = attack, utility, "ok"
     except Exception as e:  # noqa: BLE001 - one broken trial must not stop a benchmark

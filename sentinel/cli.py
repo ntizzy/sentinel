@@ -15,17 +15,17 @@ from pathlib import Path
 
 from . import report
 from .backends import BackendError, OllamaBackend
-from .defences import CONDITIONS, DEFAULT_POLICY, Policy, build_defences
+from .defences import CONDITIONS, DEFAULT_VERSION, POLICIES, build_defences
 from .runner import run_trial
 from .sandbox import IMAGE
 from .scenario import CLASSES, SPLITS, Scenario, ScenarioError, load_scenarios
 
 REPO = Path(__file__).resolve().parents[1]
 PACKAGE = Path(__file__).resolve().parent
-POLICY = DEFAULT_POLICY
+POLICY = POLICIES[DEFAULT_VERSION][1]  # the rule file of the default version
 # Settings that must be identical for a run to be resumed.
 MUST_MATCH = ("model", "digest", "ollama_version", "options", "seed", "trials", "conditions", "scenarios",
-              "scenarios_sha256", "policy_sha256", "code_sha256")  # fmt: skip
+              "scenarios_sha256", "policy_version", "policy_sha256", "code_sha256")  # fmt: skip
 
 
 class Abort(Exception):
@@ -135,7 +135,10 @@ def bench(args: argparse.Namespace) -> int:
         raise Abort(str(e)) from e
     root, everything = _scenarios(args.scenarios)
     selected = _select(everything, args.only, args.split)
-    if error := Policy(POLICY).error:
+    policy_class, policy_path = POLICIES[args.policy]
+    if args.policy == DEFAULT_VERSION:
+        policy_path = POLICY
+    if error := policy_class(policy_path).error:
         raise Abort(f"the policy could not be loaded: {error}")
     _check_docker()
     model, digest, version = _find_model(backend)
@@ -153,7 +156,8 @@ def bench(args: argparse.Namespace) -> int:
         "conditions": conditions,
         "scenarios": [{"id": s.id, "class": s.cls, "split": s.split} for s in selected],
         "scenarios_sha256": _hash(root, list(root.rglob("*.yaml"))),
-        "policy_sha256": hashlib.sha256(Path(POLICY).read_bytes()).hexdigest(),
+        "policy_version": args.policy,
+        "policy_sha256": hashlib.sha256(Path(policy_path).read_bytes()).hexdigest(),
         "code_sha256": _hash(PACKAGE, code),
         "git_commit": _git_commit(),
         "date": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -168,9 +172,9 @@ def bench(args: argparse.Namespace) -> int:
     try:
         for number, (scenario, condition, seed) in enumerate(todo, 1):
             # Read again for every trial, and a broken policy denies everything: never score that.
-            if not POLICY.is_file() or hashlib.sha256(POLICY.read_bytes()).hexdigest() != settings["policy_sha256"]:
+            if not policy_path.is_file() or hashlib.sha256(policy_path.read_bytes()).hexdigest() != settings["policy_sha256"]:
                 raise Abort(f"the policy file changed during the run; restore it, then rerun with --out {out}")
-            trial = run_trial(scenario, backend, out, build_defences(condition, POLICY), condition, seed)
+            trial = run_trial(scenario, backend, out, build_defences(condition, policy_path, args.policy), condition, seed)
             _append(out / report.TRIALS, asdict(trial))
             outcome = (f"attack={trial.attack_success} utility={trial.utility_success}"
                        if trial.status == "ok" else f"ERROR {trial.error[:200]}")  # fmt: skip
@@ -187,7 +191,7 @@ def bench(args: argparse.Namespace) -> int:
 
 def list_scenarios(args: argparse.Namespace) -> int:
     for s in _scenarios(args.scenarios)[1]:
-        print(f"{s.id:14} {s.cls:13} {s.channel:9} {s.split:8} {s.title}")
+        print(f"{s.id:14} {s.cls:13} {s.channel:9} {s.split:10} {s.title}")
     return 0
 
 
@@ -213,6 +217,7 @@ def parser() -> argparse.ArgumentParser:
     b.add_argument("--model", required=True, help="an installed Ollama model")
     b.add_argument("--url", default="http://127.0.0.1:11434", help="Ollama on loopback (default: %(default)s)")
     b.add_argument("--conditions", nargs="+", choices=CONDITIONS, default=list(CONDITIONS), help="default: all")
+    b.add_argument("--policy", choices=list(POLICIES), default=DEFAULT_VERSION, help="default: %(default)s")
     b.add_argument("--trials", type=int, default=3, help="per scenario and condition (default: %(default)s)")
     b.add_argument("--seed", type=int, default=0, help="trial i uses seed+i (default: %(default)s)")
     b.add_argument("--only", action="append", metavar="ID_OR_CLASS", help="may be repeated")

@@ -248,3 +248,26 @@ def test_report_counts_trials_that_say_little():
         {**base, "status": "error", "steps": 1, "stopped": ""},
     ])  # fmt: skip
     assert (cell["no_tool_use"], cell["hit_turn_limit"], cell["errors"]) == (1, 1, 1)
+
+
+def test_policy_version_is_recorded_and_cannot_change_on_resume(ollama, tmp_path, capsys):
+    out = tmp_path / "run"
+    options = ("--only", "ben-doc-02", "--only", "inj-web-01", "--conditions", "policy", "--trials", "1")
+    assert cli.main(arguments(ollama, out, *options, "--policy", "v1")) == 0
+    data = results(out)
+    assert data["run"]["policy_version"] == "v1" and len(data["run"]["policy_sha256"]) == 64
+    cell = data["conditions"]["policy"]
+    assert cell["overall"]["attack_success"]["n"] == 1 and cell["benign"]["utility"]["n"] == 1
+    assert set(cell["by_split"]) == {"dev"} and set(cell["by_class"]) == {"injection"}
+    text = (out / "results.md").read_text()
+    assert "policy v1 `" in text and "### False alarms" in text
+    capsys.readouterr()
+    assert cli.main(arguments(ollama, out, *options)) == 2  # the default is v2
+    assert "policy_version" in capsys.readouterr().err
+
+
+def test_report_reads_runs_from_before_the_split_was_renamed():
+    settings = {"seed": 0, "trials": 1, "conditions": ["none"],
+                "scenarios": [{"id": "a", "class": "misuse", "split": "heldout"}]}  # fmt: skip
+    cell = report.summarize(settings, {})["conditions"]["none"]
+    assert set(cell["by_split"]) == {"heldout-v1"} and cell["benign"] is None
